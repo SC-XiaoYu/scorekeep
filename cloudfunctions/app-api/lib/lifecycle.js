@@ -51,7 +51,7 @@ async function closeRoom(db, room, reason, now) {
         activeRevokeId: null,
         activeSettlementId: null,
         activeDissolveId: null,
-        pending: emptyPending()
+        pending: db.command.set(emptyPending())
       }
     });
   });

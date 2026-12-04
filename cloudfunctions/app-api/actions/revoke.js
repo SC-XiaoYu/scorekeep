@@ -99,18 +99,20 @@ async function revokeRequest(ctx, payload) {
     const patch = {};
     if (!autoPass) {
       patch.activeRevokeId = revokeId;
-      patch.pending = mergePending(r.pending, {
-        revoke: {
-          requestId: revokeId,
-          initiatorOpenid: ctx.openid,
-          targetType: unit.type,
-          targetIds: unit.recordIds.slice(),
-          unitLabel: unitLabelOf(unit),
-          requiredOpenids,
-          approvedOpenids: [],
-          createdAt: now
-        }
-      });
+      patch.pending = db.command.set(
+        mergePending(r.pending, {
+          revoke: {
+            requestId: revokeId,
+            initiatorOpenid: ctx.openid,
+            targetType: unit.type,
+            targetIds: unit.recordIds.slice(),
+            unitLabel: unitLabelOf(unit),
+            requiredOpenids,
+            approvedOpenids: [],
+            createdAt: now
+          }
+        })
+      );
     }
     if (Object.keys(patch).length) await tx.collection('rooms').doc(roomId).update({ data: patch });
   });

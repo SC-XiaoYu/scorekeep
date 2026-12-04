@@ -386,9 +386,11 @@ async function unspecifiedWithdraw(ctx, payload) {
     await tx.collection('batches').doc(id).update({ data: totals });
     await tx.collection('rooms').doc(roomId).update({
       data: {
-        pending: mergePending(room.pending, {
-          batch: { batchId: id, status: BATCH_STATUS.COLLECTING, deadlineAt: batch.deadlineAt }
-        })
+        pending: db.command.set(
+          mergePending(room.pending, {
+            batch: { batchId: id, status: BATCH_STATUS.COLLECTING, deadlineAt: batch.deadlineAt }
+          })
+        )
       }
     });
     out = { closed: false };
@@ -452,9 +454,11 @@ async function noWin(ctx, payload) {
     await tx.collection('batches').doc(id).update({ data: { ...totals, noWinOpenids: noWinIds } });
     await tx.collection('rooms').doc(roomId).update({
       data: {
-        pending: mergePending(room.pending, {
-          batch: { batchId: id, status: BATCH_STATUS.COLLECTING, deadlineAt: batch.deadlineAt }
-        })
+        pending: db.command.set(
+          mergePending(room.pending, {
+            batch: { batchId: id, status: BATCH_STATUS.COLLECTING, deadlineAt: batch.deadlineAt }
+          })
+        )
       }
     });
     out = { closed: false };

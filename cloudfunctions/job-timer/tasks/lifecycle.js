@@ -54,13 +54,15 @@ async function run(ctx) {
       await db.collection('rooms').doc(room._id).update({
         data: {
           renewState: 'pending',
-          pending: Object.assign({}, room.pending || {}, {
-            renew: {
-              deadlineAt: now + C.RENEW_WINDOW_MS,
-              requiredOpenids: required,
-              approvedOpenids: []
-            }
-          })
+          pending: db.command.set(
+            Object.assign({}, room.pending || {}, {
+              renew: {
+                deadlineAt: now + C.RENEW_WINDOW_MS,
+                requiredOpenids: required,
+                approvedOpenids: []
+              }
+            })
+          )
         }
       });
       out.J8 += 1;

@@ -212,7 +212,7 @@ async function completeSettlement(db, roomId, settlementId) {
         settleExpiresAt: null,
         forceDeleteAt: null,
         activeSettlementId: null,
-        pending: emptyPending()
+        pending: db.command.set(emptyPending())
       }
     });
   });

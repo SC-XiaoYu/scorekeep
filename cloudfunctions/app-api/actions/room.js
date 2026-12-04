@@ -379,7 +379,7 @@ async function exitRoom(ctx, payload) {
         activeRevokeId: null,
         activeSettlementId: null,
         activeDissolveId: null,
-        pending: emptyPending(),
+        pending: db.command.set(emptyPending()),
         activeCount: 0
       });
     }
@@ -560,21 +560,23 @@ async function dissolveRequest(ctx, payload) {
           activeSettlementId: null,
           activeDissolveId: null,
           activeCount: 0,
-          pending: emptyPending()
+          pending: db.command.set(emptyPending())
         }
       : {
           status: ROOM_STATUS.DISSOLVING,
           activeDissolveId: dissolveId,
-          pending: Object.assign({}, r.pending || {}, {
-            dissolve: {
-              dissolveId,
-              initiatorOpenid: ctx.openid,
-              voters: voterSet,
-              approvedOpenids: [ctx.openid],
-              deadlineAt: now + C.DISSOLVE_VOTE_MS,
-              kind: 'owner_unsettled'
-            }
-          })
+          pending: db.command.set(
+            Object.assign({}, r.pending || {}, {
+              dissolve: {
+                dissolveId,
+                initiatorOpenid: ctx.openid,
+                voters: voterSet,
+                approvedOpenids: [ctx.openid],
+                deadlineAt: now + C.DISSOLVE_VOTE_MS,
+                kind: 'owner_unsettled'
+              }
+            })
+          )
         };
     await tx.collection('rooms').doc(roomId).update({ data: roomPatch });
   });

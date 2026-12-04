@@ -37,6 +37,7 @@ function cmd(kind, value) {
 
 const command = {
   inc: (n) => ({ __cmd: true, kind: 'inc', value: n }),
+  set: (value) => ({ __cmd: true, kind: 'set', value }),
   eq: (v) => cmd('eq', v),
   neq: (v) => cmd('neq', v),
   gt: (v) => cmd('gt', v),
@@ -209,6 +210,8 @@ class DocRef {
       const v = data[key];
       if (isCmd(v) && v.kind === 'inc') {
         setPath(doc, key, (getPath(doc, key) || 0) + v.value);
+      } else if (isCmd(v) && v.kind === 'set') {
+        setPath(doc, key, clone(v.value));
       } else {
         setPath(doc, key, clone(v));
       }
@@ -276,6 +279,7 @@ class Query {
       for (const key of Object.keys(data)) {
         const v = data[key];
         if (isCmd(v) && v.kind === 'inc') setPath(doc, key, (getPath(doc, key) || 0) + v.value);
+        else if (isCmd(v) && v.kind === 'set') setPath(doc, key, clone(v.value));
         else setPath(doc, key, clone(v));
       }
       updated += 1;

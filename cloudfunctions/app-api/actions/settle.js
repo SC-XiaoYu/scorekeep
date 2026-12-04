@@ -82,17 +82,19 @@ async function settleRequest(ctx, payload) {
         activeSettlementId: settlementId,
         settleExpiresAt: expiresAt,
         forceDeleteAt: now + C.SETTLE_FORCE_DELETE_MS,
-        pending: mergePending(r.pending, {
-          settlement: {
-            settlementId,
-            initiatorOpenid: ctx.openid,
-            requiredOpenids,
-            approvedOpenids: [],
-            unitPriceCents,
-            createdAt: now,
-            settleExpiresAt: expiresAt
-          }
-        })
+        pending: db.command.set(
+          mergePending(r.pending, {
+            settlement: {
+              settlementId,
+              initiatorOpenid: ctx.openid,
+              requiredOpenids,
+              approvedOpenids: [],
+              unitPriceCents,
+              createdAt: now,
+              settleExpiresAt: expiresAt
+            }
+          })
+        )
       }
     });
   });
