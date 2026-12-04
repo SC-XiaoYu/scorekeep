@@ -98,3 +98,9 @@
   font-size: 23rpx;
   color: var(--ink-3);
 }
+
+.bgroup-action {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4rpx 0;
+}
