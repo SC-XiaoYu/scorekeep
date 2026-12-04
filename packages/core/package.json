@@ -1,0 +1,7 @@
+{
+  "name": "@xiaopaiben/core",
+  "version": "1.0.0",
+  "private": true,
+  "description": "小牌本双端共享纯逻辑（净分/配平/校验/标签/时间）",
+  "main": "src/constants.js"
+}
