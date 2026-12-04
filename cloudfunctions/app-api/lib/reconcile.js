@@ -61,7 +61,7 @@ async function reconcileBatch(ctx, roomInput, batchInput, trigger) {
         }
       });
       await tx.collection('rooms').doc(roomId).update({
-        data: { activeBatchId: null, pending: mergePending(room.pending, { batch: null }) }
+        data: { activeBatchId: null, pending: db.command.set(mergePending(room.pending, { batch: null })) }
       });
       return { result: 'empty' };
     }

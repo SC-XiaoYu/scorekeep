@@ -78,7 +78,7 @@ async function applyBatchResult(db, batchId) {
       const patch = {};
       if (room.activeBatchId === batchId) patch.activeBatchId = null;
       if (pendingBatchId === batchId) {
-        patch.pending = Object.assign({}, room.pending || {}, { batch: null });
+        patch.pending = db.command.set(Object.assign({}, room.pending || {}, { batch: null }));
       }
       if (Object.keys(patch).length) {
         await tx.collection('rooms').doc(batch.roomId).update({ data: patch });
@@ -144,7 +144,7 @@ async function applyRevokeResult(db, revokeId) {
       const patch = {};
       if (room.activeRevokeId === revokeId) patch.activeRevokeId = null;
       if (pendingRevokeId === revokeId) {
-        patch.pending = Object.assign({}, room.pending || {}, { revoke: null });
+        patch.pending = db.command.set(Object.assign({}, room.pending || {}, { revoke: null }));
       }
       if (Object.keys(patch).length) {
         await tx.collection('rooms').doc(req.roomId).update({ data: patch });

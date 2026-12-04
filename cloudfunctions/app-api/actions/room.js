@@ -358,7 +358,7 @@ async function exitRoom(ctx, payload) {
       activeBatchId,
       activeRevokeId,
       activeSettlementId,
-      pending
+      pending: db.command.set(pending)
     };
     // 仅「结算中被离场取消」需要把房间放回进行中；已结算/进行中保持原状态
     if (room.status === ROOM_STATUS.SETTLING) {

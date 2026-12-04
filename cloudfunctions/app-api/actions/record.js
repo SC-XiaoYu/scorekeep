@@ -128,7 +128,7 @@ async function chargeCreate(ctx, payload) {
       ? mergePending(room.pending, { revoke: null })
       : room.pending;
     const pending = enqueueCharge(basePending, record._id);
-    await tx.collection('rooms').doc(roomId).update({ data: { seq, pending } });
+    await tx.collection('rooms').doc(roomId).update({ data: { seq, pending: db.command.set(pending) } });
     out = { recordId: record._id, seq, revokedCanceled: cancelledRevoke };
   });
   return { data: out, rev: null };
@@ -179,7 +179,7 @@ async function chargeRespond(ctx, payload) {
       out = { status: 'rejected', members: [] };
     }
     const pending = dequeueCharge(room.pending, recordId);
-    await tx.collection('rooms').doc(roomId).update({ data: { pending } });
+    await tx.collection('rooms').doc(roomId).update({ data: { pending: db.command.set(pending) } });
   });
   return { data: out, rev: null };
 }
@@ -210,7 +210,7 @@ async function chargeCancel(ctx, payload) {
       data: { status: RECORD_STATUS.CANCELLED, cancelReason: CANCEL_REASON.USER_CANCEL }
     });
     const pending = dequeueCharge(room.pending, recordId);
-    await tx.collection('rooms').doc(roomId).update({ data: { pending } });
+    await tx.collection('rooms').doc(roomId).update({ data: { pending: db.command.set(pending) } });
   });
   return { data: { status: 'cancelled' }, rev: null };
 }
@@ -326,7 +326,7 @@ async function unspecifiedSubmit(ctx, payload) {
     const pending = mergePending(basePending, {
       batch: { batchId, status: BATCH_STATUS.COLLECTING, deadlineAt }
     });
-    await tx.collection('rooms').doc(roomId).update({ data: { seq, activeBatchId, pending } });
+    await tx.collection('rooms').doc(roomId).update({ data: { seq, activeBatchId, pending: db.command.set(pending) } });
     out = { recordId, batchId, batchDeadlineAt: deadlineAt, autoReconciled: false, revokedCanceled: cancelledRevoke };
   });
 
@@ -377,7 +377,7 @@ async function unspecifiedWithdraw(ctx, payload) {
         }
       });
       await tx.collection('rooms').doc(roomId).update({
-        data: { activeBatchId: null, pending: mergePending(room.pending, { batch: null }) }
+        data: { activeBatchId: null, pending: db.command.set(mergePending(room.pending, { batch: null })) }
       });
       out = { closed: true };
       return;
@@ -445,7 +445,7 @@ async function noWin(ctx, payload) {
         }
       });
       await tx.collection('rooms').doc(roomId).update({
-        data: { activeBatchId: null, pending: mergePending(room.pending, { batch: null }) }
+        data: { activeBatchId: null, pending: db.command.set(mergePending(room.pending, { batch: null })) }
       });
       out = { closed: true };
       return;

@@ -71,7 +71,7 @@ async function reinput(ctx, payload) {
       }
     });
     await tx.collection('rooms').doc(roomId).update({
-      data: { activeBatchId: null, pending: mergePending(room.pending, { batch: null }) }
+      data: { activeBatchId: null, pending: db.command.set(mergePending(room.pending, { batch: null })) }
     });
   });
   return { data: { ok: true }, rev: null };
