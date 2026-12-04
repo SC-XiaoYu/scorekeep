@@ -371,15 +371,23 @@ Page({
       const players = (r.players || []).map((p) => {
         const amountCents = p.amountCents;
         let amountText = '';
+        let amountValue = '';
+        let amountLabel = '';
         let amountClass = 'zero';
         if (r.settleMode === 'money') {
           if (amountCents > 0) {
-            amountText = `${format.yuan(amountCents)} 元 · 应收`;
+            amountValue = `${format.yuan(amountCents)} 元`;
+            amountLabel = '应收';
+            amountText = `${amountValue} · 应收`;
             amountClass = 'pos';
           } else if (amountCents < 0) {
-            amountText = `${format.yuan(-amountCents)} 元 · 应付`;
+            amountValue = `${format.yuan(-amountCents)} 元`;
+            amountLabel = '应付';
+            amountText = `${amountValue} · 应付`;
             amountClass = 'neg';
           } else {
+            amountValue = '0 元';
+            amountLabel = '—';
             amountText = '0 元';
           }
         }
@@ -387,6 +395,8 @@ Page({
           scoreText: format.score(p.netScore),
           scoreClass: format.scoreClass(p.netScore),
           amountText,
+          amountValue,
+          amountLabel,
           amountClass,
           avatarColor: format.avatarColor(p.openid || p.nickName),
           avatarText: format.avatarText(p.nickName),

@@ -12,7 +12,7 @@
 }
 
 .me-name {
-  font-size: 36rpx;
+  font-size: 34rpx;
   font-weight: 700;
   color: var(--ink);
   overflow: hidden;
@@ -22,7 +22,7 @@
 
 .me-sub {
   margin-top: 6rpx;
-  font-size: 23rpx;
+  font-size: 27rpx;
   color: var(--ink-3);
 }
 
@@ -33,7 +33,7 @@
 
 .menu-text {
   flex: 1;
-  font-size: 28rpx;
+  font-size: 27rpx;
   color: var(--ink);
 }
 

@@ -95,5 +95,13 @@
 }
 
 .sheet-foot {
-  padding: 16rpx 40rpx 12rpx;
+  padding: 16rpx 40rpx 24rpx;
+}
+
+.sheet-actions .btn {
+  height: 94rpx;
+}
+
+.sheet-actions .btn-primary {
+  flex: 1.4;
 }

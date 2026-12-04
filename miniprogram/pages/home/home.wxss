@@ -6,18 +6,35 @@
   box-sizing: border-box;
 }
 
-.home-head {
-  padding-top: calc(20rpx + env(safe-area-inset-top));
+.brand-block {
+  padding-top: calc(24rpx + env(safe-area-inset-top));
 }
 
-.user {
+.brand-title {
+  font-size: 50rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.brand-sub {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: var(--ink-3);
+  letter-spacing: 2rpx;
+}
+
+/* V6.2：用户区位于品牌标题下方（间距 18px），右侧 › */
+.user-row {
+  margin-top: 36rpx;
   display: flex;
   align-items: center;
   gap: 16rpx;
-  max-width: 420rpx;
+  max-width: 100%;
 }
 
-.user .avatar {
+.user-row .avatar {
   width: 72rpx;
   height: 72rpx;
   font-size: 28rpx;
@@ -30,6 +47,16 @@
   max-width: 300rpx;
 }
 
+.user-arrow {
+  font-size: 32rpx;
+  line-height: 1;
+  color: var(--ink-3);
+}
+
+.user-hover {
+  opacity: 0.8;
+}
+
 .home-body {
   flex: 1;
   display: flex;
@@ -37,28 +64,9 @@
   min-height: 0;
 }
 
-.brand-block {
-  margin-top: 64rpx;
-}
-
-.brand-title {
-  font-size: 50rpx;
-  font-weight: 700;
-  letter-spacing: 2rpx;
-  color: var(--ink);
-  line-height: 1.2;
-}
-
-.brand-sub {
-  margin-top: 8rpx;
-  font-size: 24rpx;
-  color: var(--ink-2);
-  letter-spacing: 2rpx;
-}
-
 /* 主按钮：80 高 / 20 圆角 / 整行宽（V6 §5.3） */
 .create-card {
-  margin-top: 56rpx;
+  margin-top: 40rpx;
   height: 160rpx;
   border-radius: 40rpx;
   background: var(--brand);
@@ -68,6 +76,7 @@
   padding: 0 32rpx;
   box-shadow: var(--brand-shadow);
 }
+
 
 .create-hover {
   opacity: 0.94;
@@ -307,4 +316,9 @@
 
 .sheet-actions .btn {
   flex: 1;
+  height: 94rpx;
+}
+
+.sheet-actions .btn-primary {
+  flex: 1.4;
 }

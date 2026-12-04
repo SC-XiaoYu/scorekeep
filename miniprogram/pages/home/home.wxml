@@ -1,20 +1,19 @@
 <view class="page theme-{{theme}} home-page">
-  <view class="home-head">
-    <view class="user" bindtap="goMe">
-      <view class="avatar" style="background:{{avatarColor}};">
-        <image wx:if="{{user.avatarFileID}}" class="avatar-img" src="{{user.avatarFileID}}" mode="aspectFill"></image>
-        <text wx:else>{{avatarText}}</text>
-      </view>
-      <text class="nick ellipsis">{{displayNick || '微信用户'}}</text>
+  <view class="brand-block">
+    <view class="brand-title">小牌本</view>
+    <view class="brand-sub">简约打牌记账</view>
+  </view>
+
+  <view class="user-row" bindtap="goMe" hover-class="user-hover">
+    <view class="avatar" style="background:{{avatarColor}};">
+      <image wx:if="{{user.avatarFileID}}" class="avatar-img" src="{{user.avatarFileID}}" mode="aspectFill"></image>
+      <text wx:else>{{avatarText}}</text>
     </view>
+    <text class="nick ellipsis">{{displayNick || '微信用户'}}</text>
+    <text class="user-arrow">›</text>
   </view>
 
   <view class="home-body">
-    <view class="brand-block">
-      <view class="brand-title">小牌本</view>
-      <view class="brand-sub">简约打牌记账</view>
-    </view>
-
     <view class="create-card" bindtap="openCreate" hover-class="create-hover">
       <view class="create-plus">＋</view>
       <view class="create-texts">
@@ -52,6 +51,7 @@
       <text class="home-notice" bindtap="openNotice">《用户须知》</text>
     </view>
   </view>
+
   <sheet visible="{{createVisible}}" title="创建房间" subtitle="生成后可通过房间号 / 二维码 / 分享链接邀请" bind:close="closeCreate">
     <view class="mode-list">
       <view class="mode-item {{settleMode === 'score' ? 'active' : ''}}" data-mode="score" bindtap="pickMode">

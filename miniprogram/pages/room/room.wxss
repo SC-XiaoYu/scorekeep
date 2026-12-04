@@ -66,8 +66,8 @@
 .result-banner {
   margin-top: 20rpx;
   background: var(--brand);
-  border-radius: 32rpx;
-  padding: 26rpx 28rpx;
+  border-radius: 36rpx;
+  padding: 32rpx;
   color: #ffffff;
 }
 
@@ -84,7 +84,7 @@
 
 .rb-total {
   margin-top: 10rpx;
-  font-size: 24rpx;
+  font-size: 22rpx;
   font-weight: 600;
 }
 
@@ -98,7 +98,8 @@
   display: flex;
   align-items: center;
   gap: 18rpx;
-  padding: 20rpx 24rpx;
+  padding: 24rpx 28rpx;
+  border-radius: 28rpx;
 }
 
 .rp-info {
@@ -136,13 +137,23 @@
 
 .rp-score {
   margin-top: 4rpx;
-  font-size: 22rpx;
+  font-size: 23rpx;
 }
 
 .rp-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2rpx;
   text-align: right;
   font-size: 30rpx;
   font-weight: 700;
+}
+
+.rp-amount-label {
+  font-size: 20rpx;
+  font-weight: 500;
+  color: var(--ink-3);
 }
 
 .result-note {
@@ -161,7 +172,7 @@
 /* 底部操作条 */
 .bar-btn {
   flex: 1;
-  height: 92rpx;
+  height: 88rpx;
   min-width: 0;
 }
 
@@ -180,7 +191,7 @@
 
 .seg-item {
   flex: 1;
-  height: 66rpx;
+  height: 72rpx;
   border-radius: 14rpx;
   font-size: 25rpx;
   color: var(--ink-2);
@@ -345,6 +356,11 @@
 
 .sheet-actions .btn {
   flex: 1;
+  height: 94rpx;
+}
+
+.sheet-actions .btn-primary {
+  flex: 1.4;
 }
 
 .bottom-spacer {
@@ -390,4 +406,7 @@
   font-weight: 600;
   color: var(--ink);
   margin-bottom: 4rpx;
+}
+.bottom-bar {
+  padding: 12rpx 32rpx calc(12rpx + env(safe-area-inset-bottom));
 }

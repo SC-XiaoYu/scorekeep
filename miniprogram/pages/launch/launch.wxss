@@ -3,9 +3,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 0 48rpx;
+  justify-content: flex-start;
+  padding: 30vh 48rpx 0;
   position: relative;
+  box-sizing: border-box;
 }
 
 .brand {
@@ -19,13 +20,13 @@
   height: 192rpx;
   border-radius: 56rpx;
   background: var(--brand);
-  color: #ffffff;
+  color: var(--on-brand);
   font-size: 96rpx;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 20rpx 50rpx rgba(30, 138, 99, 0.28);
+  box-shadow: var(--brand-shadow);
 }
 
 .title {

@@ -10,7 +10,9 @@ Component({
     cancelText: { type: String, value: '取消' },
     showCancel: { type: Boolean, value: true },
     danger: { type: Boolean, value: false },
-    maskClosable: { type: Boolean, value: false }
+    maskClosable: { type: Boolean, value: false },
+    emphasis: { type: Boolean, value: false },
+    subContent: { type: String, value: '' }
   },
   methods: {
     noop() {},

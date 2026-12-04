@@ -30,6 +30,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-height: 68rpx;
   padding-bottom: 8rpx;
   border-bottom: 1rpx dashed var(--line);
 }

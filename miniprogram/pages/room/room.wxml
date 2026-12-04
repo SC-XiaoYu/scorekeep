@@ -112,7 +112,8 @@
           <view class="rp-score num {{item.scoreClass}}">净分 {{item.scoreText}}</view>
         </view>
         <view class="rp-amount">
-          <text class="num {{item.amountClass}}">{{item.amountText}}</text>
+          <text class="num {{item.amountClass}}">{{item.amountValue}}</text>
+          <text wx:if="{{item.amountLabel}}" class="rp-amount-label">{{item.amountLabel}}</text>
         </view>
       </view>
 
@@ -304,6 +305,8 @@
     visible="{{payerVisible}}"
     title="待你确认"
     content="{{payerContent}}"
+    sub-content="确认后双方净分立即更新"
+    emphasis="{{true}}"
     cancelText="拒绝"
     confirmText="确认支付"
     bind:confirm="payerConfirm"

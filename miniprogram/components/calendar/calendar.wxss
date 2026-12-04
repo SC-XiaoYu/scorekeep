@@ -34,7 +34,7 @@
 }
 
 .cal-sum {
-  font-size: 22rpx;
+  font-size: 24rpx;
   color: var(--ink-3);
 }
 
@@ -57,7 +57,7 @@
 
 .cal-cell {
   width: 14.2857%;
-  height: 98rpx;
+  height: 96rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -81,7 +81,7 @@
 }
 
 .cal-score {
-  font-size: 20rpx;
+  font-size: 22rpx;
   font-weight: 600;
   margin-top: 2rpx;
 }
@@ -102,10 +102,17 @@
 }
 
 .cal-future {
-  opacity: 0.35;
+  opacity: 0.4;
 }
 
 .cal-foot {
   padding-top: 14rpx;
   text-align: center;
+}
+
+.cal-sum .pos,
+.cal-sum .neg,
+.cal-sum .zero {
+  font-size: 30rpx;
+  font-weight: 700;
 }

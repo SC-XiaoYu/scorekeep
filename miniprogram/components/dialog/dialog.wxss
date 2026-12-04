@@ -81,3 +81,18 @@
   background: var(--danger);
   color: #ffffff;
 }
+
+.dlg-content-strong {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.6;
+}
+
+.dlg-sub {
+  margin-top: 10rpx;
+  font-size: 23rpx;
+  color: var(--ink-3);
+  line-height: 1.5;
+  text-align: center;
+}

@@ -7,7 +7,7 @@
 }
 
 .day-title {
-  font-size: 32rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: var(--ink);
   margin-bottom: 4rpx;

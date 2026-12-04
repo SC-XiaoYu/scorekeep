@@ -12,7 +12,7 @@
 .prow {
   display: flex;
   align-items: center;
-  padding: 14rpx 0;
+  padding: 18rpx 0;
   gap: 18rpx;
 }
 
@@ -39,9 +39,9 @@
 }
 
 .ptag {
-  height: 28rpx;
+  height: 24rpx;
   font-size: 19rpx;
-  padding: 0 8rpx;
+  padding: 0 6rpx;
 }
 
 .pmeta {

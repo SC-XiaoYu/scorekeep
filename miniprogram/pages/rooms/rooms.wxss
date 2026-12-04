@@ -25,8 +25,8 @@
 }
 
 .rrow-code {
-  font-size: 36rpx;
-  font-weight: 700;
+  font-size: 30rpx;
+  font-weight: 600;
   color: var(--brand-700);
   letter-spacing: 0.08em;
 }
@@ -38,7 +38,7 @@
 }
 
 .rrow-score {
-  font-size: 34rpx;
+  font-size: 32rpx;
   font-weight: 700;
 }
 
