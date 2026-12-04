@@ -100,7 +100,7 @@ function decorate() {
     const item = Object.assign({}, r, {
       mainText,
       mainPrefix: amountMatch ? amountMatch[1] : mainText,
-      statusText: r.batchId ? `对账 ${meta.text}` : meta.text,
+      statusText: meta.text,
       tone: meta.tone,
       strike: meta.strike,
       timeText: format.timeText(r.createdAt, now),

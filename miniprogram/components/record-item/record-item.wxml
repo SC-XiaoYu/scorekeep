@@ -5,7 +5,7 @@
       <text wx:if="{{record.amountText}}" class="rmain num {{record.amountClass}} {{record.strike ? 'strike' : ''}}">{{record.amountText}}</text>
       <text wx:if="{{record.batchLabel}}" class="rbatch">{{record.batchLabel}}</text>
     </view>
-    <view wx:if="{{expanded && record.details.length}}" class="rdetails">
+    <view wx:if="{{expanded && record.details && record.details.length}}" class="rdetails">
       <text wx:for="{{record.details}}" wx:key="*this" class="rdetail">{{item}}</text>
     </view>
     <view class="rmeta">
