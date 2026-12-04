@@ -14,23 +14,6 @@
   </view>
 
   <view class="home-body">
-    <view wx:if="{{activeRooms.length}}" class="active-rooms">
-      <view class="active-title">进行中的房间</view>
-      <view
-        wx:for="{{activeRooms}}"
-        wx:key="roomId"
-        class="active-room"
-        data-roomid="{{item.roomId}}"
-        bindtap="goRoom"
-      >
-        <view class="active-room-main">
-          <text class="active-code num">{{item.code}}</text>
-          <text class="active-meta">{{item.statusText}} · {{item.memberCount}} 人</text>
-        </view>
-        <text class="active-arrow">›</text>
-      </view>
-    </view>
-
     <view class="create-card" bindtap="openCreate" hover-class="create-hover">
       <view class="create-plus">＋</view>
       <view class="create-texts">
@@ -63,6 +46,23 @@
     <view class="scan-btn" hover-class="scan-hover" bindtap="scan">
       <view class="scan-icon"></view>
       <text>扫码加入房间</text>
+    </view>
+
+    <view wx:if="{{activeRooms.length}}" class="active-rooms">
+      <view class="active-title">已加入房间</view>
+      <view
+        wx:for="{{activeRooms}}"
+        wx:key="roomId"
+        class="active-room"
+        data-roomid="{{item.roomId}}"
+        bindtap="goRoom"
+      >
+        <view class="active-room-main">
+          <text class="active-code num">{{item.code}}</text>
+          <text class="active-meta">{{item.statusText}} · {{item.memberCount}} 人</text>
+        </view>
+        <text class="active-arrow">›</text>
+      </view>
     </view>
 
     <view class="home-foot">
