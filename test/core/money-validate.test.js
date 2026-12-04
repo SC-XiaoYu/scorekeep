@@ -66,8 +66,9 @@ test('昵称：1/16/17 码点与空格', () => {
   assert.strictEqual(validate.nickNameError('a'.repeat(17)), 'ERR_PROFILE_NICK_LONG');
   assert.strictEqual(validate.nickNameError('   '), 'ERR_PROFILE_NICK_EMPTY');
   assert.strictEqual(validate.nickNameError('  阿泰  '), null);
-  // emoji 按 1 个码点计
+  // emoji 按 1 个码点计，且允许作为昵称
   assert.strictEqual(validate.nickLength('😀'.repeat(16)), 16);
+  assert.strictEqual(validate.nickNameError('😀阿泰'), null);
 });
 
 test('昵称：非法字符与敏感词', () => {

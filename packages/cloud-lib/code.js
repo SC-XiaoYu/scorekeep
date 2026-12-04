@@ -3,6 +3,7 @@
 
 const { err } = require('./errors');
 const { isDuplicateKey } = require('./db');
+const { TOMBSTONE_MS } = require('../core/src/constants');
 
 async function allocCode(tx, roomId, now) {
   for (let i = 0; i < 8; i++) {
@@ -14,6 +15,19 @@ async function allocCode(tx, roomId, now) {
       return code;
     } catch (e) {
       if (!isDuplicateKey(e)) throw e;
+      // 已释放且超过 30 天的房号允许复用（D-07）
+      try {
+        const cur = await tx.collection('room_codes').doc(code).get();
+        const row = cur && cur.data;
+        if (row && row.state === 'released' && row.releasedAt && now - row.releasedAt > TOMBSTONE_MS) {
+          await tx.collection('room_codes').doc(code).update({
+            data: { roomId, state: 'occupied', createdAt: now, releasedAt: null }
+          });
+          return code;
+        }
+      } catch (e2) {
+        // 读取失败则继续尝试新号
+      }
     }
   }
   throw err('ERR_INTERNAL', { reason: 'code_alloc_failed' });

@@ -9,10 +9,14 @@ Component({
     confirmText: { type: String, value: '确认' },
     cancelText: { type: String, value: '取消' },
     showCancel: { type: Boolean, value: true },
-    danger: { type: Boolean, value: false }
+    danger: { type: Boolean, value: false },
+    maskClosable: { type: Boolean, value: false }
   },
   methods: {
     noop() {},
+    onMask() {
+      if (this.data.maskClosable) this.triggerEvent('cancel');
+    },
     onConfirm() {
       this.triggerEvent('confirm');
     },

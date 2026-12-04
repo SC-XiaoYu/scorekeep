@@ -79,7 +79,8 @@ async function createRoom(ctx, payload) {
         disbandReason: null,
         isDeleted: false,
         deletedAt: null,
-        frozenAt: null
+        frozenAt: null,
+        qrFileID: null
       }
     });
     await tx.collection('room_members').doc(memberId(roomId, ctx.openid)).set({
@@ -631,6 +632,40 @@ async function renewRespond(ctx, payload) {
   return { data: { status: outcome }, rev: null };
 }
 
+// ── room.qrcode（可选：生成小程序码；不可用时由客户端回退为房号卡）
+async function roomQrcode(ctx, payload) {
+  const db = ctx.db;
+  const roomId = payload && payload.roomId;
+  if (!roomId) throw err('ERR_INVALID_PARAM');
+  const room = await getDoc(db, 'rooms', roomId);
+  if (!room) throw err('ERR_ROOM_NOT_FOUND');
+  if (room.isDeleted) throw err('ERR_ROOM_DISBANDED');
+  const me = await getDoc(db, 'room_members', memberId(roomId, ctx.openid));
+  if (!me) throw err('ERR_NOT_MEMBER');
+  if (room.qrFileID) return { data: { available: true, fileID: room.qrFileID }, rev: null };
+
+  try {
+    const res = await ctx.cloud.openapi.wxacode.getUnlimited({
+      scene: room.code,
+      page: 'pages/launch/launch',
+      checkPath: false,
+      envVersion: 'release',
+      width: 280
+    });
+    if (!res || !res.buffer) throw new Error('empty wxacode');
+    const upload = await ctx.cloud.uploadFile({
+      cloudPath: `qrcodes/${room._id}.png`,
+      fileContent: res.buffer
+    });
+    const fileID = upload.fileID;
+    await db.collection('rooms').doc(roomId).update({ data: { qrFileID: fileID } });
+    return { data: { available: true, fileID }, rev: null };
+  } catch (e) {
+    // 未发布 / 无 openapi 权限 / 游客 AppID：回退房号卡，不阻断邀请
+    return { data: { available: false, reason: 'wxacode_unavailable' }, rev: null };
+  }
+}
+
 module.exports = {
   'room.create': createRoom,
   'room.join': joinRoom,
@@ -641,5 +676,6 @@ module.exports = {
   'room.mine': mineRooms,
   'room.dissolveRequest': dissolveRequest,
   'room.dissolveRespond': dissolveRespond,
-  'room.renewRespond': renewRespond
+  'room.renewRespond': renewRespond,
+  'room.qrcode': roomQrcode
 };

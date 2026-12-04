@@ -122,8 +122,12 @@ async function chargeCreate(ctx, payload) {
       toOpenid: ctx.openid
     });
     await tx.collection('records').doc(record._id).set({ data: record });
-    const pending = enqueueCharge(room.pending, record._id);
+    // 新增记账 → 取消待确认撤回（PRD 4.8.3），再基于「已清空 revoke」的摘要入队
     const cancelledRevoke = await cancelPendingRevokeIfAny(tx, room, now);
+    const basePending = cancelledRevoke
+      ? mergePending(room.pending, { revoke: null })
+      : room.pending;
+    const pending = enqueueCharge(basePending, record._id);
     await tx.collection('rooms').doc(roomId).update({ data: { seq, pending } });
     out = { recordId: record._id, seq, revokedCanceled: cancelledRevoke };
   });
@@ -308,11 +312,16 @@ async function unspecifiedSubmit(ctx, payload) {
         noWinOpenids: noWin
       }
     });
-    const pending = mergePending(room.pending, {
+    // 不指定收付同样属于「新增记账」→ 取消待确认撤回（PRD 4.8.3）
+    const cancelledRevoke = await cancelPendingRevokeIfAny(tx, room, now);
+    const basePending = cancelledRevoke
+      ? mergePending(room.pending, { revoke: null })
+      : room.pending;
+    const pending = mergePending(basePending, {
       batch: { batchId, status: BATCH_STATUS.COLLECTING, deadlineAt }
     });
     await tx.collection('rooms').doc(roomId).update({ data: { seq, activeBatchId, pending } });
-    out = { recordId, batchId, batchDeadlineAt: deadlineAt, autoReconciled: false };
+    out = { recordId, batchId, batchDeadlineAt: deadlineAt, autoReconciled: false, revokedCanceled: cancelledRevoke };
   });
 
   // 提交后检查自动对账门槛（PRD 4.7.3）

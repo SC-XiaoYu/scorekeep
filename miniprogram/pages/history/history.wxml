@@ -85,6 +85,14 @@
         </view>
       </view>
 
+      <view class="poster-option card">
+        <view class="col">
+          <text class="share-label">匿名海报</text>
+          <text class="inline-tip">隐藏昵称，保留分数、金额与名次</text>
+        </view>
+        <switch class="switch" checked="{{posterAnonymous}}" color="#1E8A63" bindchange="togglePosterAnonymous" />
+      </view>
+
       <view class="detail-actions">
         <button class="btn btn-primary btn-block" bindtap="openPoster">保存海报到相册</button>
       </view>

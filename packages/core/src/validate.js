@@ -46,8 +46,8 @@ function nickNameError(raw) {
   const s = normalizeNickName(raw);
   if (!s) return 'ERR_PROFILE_NICK_EMPTY';
   if (nickLength(s) > 16) return 'ERR_PROFILE_NICK_LONG';
-  // 允许中英文、数字、下划线、连字符、间隔号、空格；禁止控制字符与常见注入符号
-  if (!/^[\u4e00-\u9fa5A-Za-z0-9_\-·\s]+$/.test(s)) return 'ERR_PROFILE_NICK_INVALID';
+  // 允许中英文、数字、emoji 与常见符号；仅拒绝控制字符与尖括号（WXML 已转义，双保险）
+  if (/[\u0000-\u001f\u007f<>]/.test(s)) return 'ERR_PROFILE_NICK_INVALID';
   return null;
 }
 

@@ -29,6 +29,7 @@ const READ_ACTIONS = new Set([
   'session.login',
   'me.get',
   'room.get',
+  'room.qrcode',
   'room.mine',
   'record.list',
   'batch.get',

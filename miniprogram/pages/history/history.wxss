@@ -176,3 +176,17 @@
 .report-action {
   margin-top: 32rpx;
 }
+
+.poster-option {
+  margin-top: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.share-label {
+  font-size: 27rpx;
+  color: var(--ink);
+  font-weight: 600;
+}

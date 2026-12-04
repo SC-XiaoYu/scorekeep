@@ -163,3 +163,11 @@ test('record.list：只看自己（含本人参与批次整批可见）', async 
   const none = await h.act('C', 'record.list', { roomId: room.roomId, onlyMine: true, beforeSeq: 1 });
   assert.strictEqual(none.list.length, 0);
 });
+
+test('room.qrcode：无 openapi 权限时回退，不抛错并校验成员', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  const out = await h.act('A', 'room.qrcode', { roomId: room.roomId });
+  assert.strictEqual(out.available, false);
+  await assert.rejects(() => h.act('B', 'room.qrcode', { roomId: room.roomId }), (e) => e.code === 'ERR_NOT_MEMBER');
+});

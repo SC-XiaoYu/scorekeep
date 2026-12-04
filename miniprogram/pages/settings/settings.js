@@ -63,7 +63,7 @@ Page({
     const ok = await confirm.confirmAlways({
       title: '清除本地缓存',
       content: '清除本地缓存？不会删除云端数据。',
-      confirmText: '清除'
+      confirmText: '确认'
     });
     if (!ok) return;
     storage.clearBusiness();

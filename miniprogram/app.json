@@ -21,7 +21,6 @@
   },
   "style": "v2",
   "lazyCodeLoading": "requiredComponents",
-  "__usePrivacyCheck__": true,
   "requiredPrivateInfos": [],
   "permission": {
     "scope.writePhotosAlbum": {

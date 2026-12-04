@@ -68,6 +68,7 @@
         onlyMine="{{onlyMine}}"
         total="{{total}}"
         hasMore="{{hasMore}}"
+        emptyDesc="{{onlyMine ? '没有与你相关的记录，关闭「只看自己」查看全部' : '还没有记账记录，点击下方开始记账'}}"
         bind:toggleOnlyMine="toggleOnlyMine"
         bind:revoke="onRecordRevoke"
         bind:revokeBatch="requestRevokeBatch"
@@ -139,7 +140,7 @@
   <view class="bottom-bar" wx:if="{{room}}">
     <block wx:if="{{room.status === 'settled'}}">
       <button class="btn btn-ghost bar-btn" bindtap="openPoster">保存海报</button>
-      <button class="btn btn-primary bar-btn" open-type="share">分享给好友</button>
+      <button class="btn btn-primary bar-btn" bindtap="showShare">分享</button>
     </block>
     <block wx:elif="{{room.status === 'dissolving'}}">
       <button class="btn btn-soft btn-block" disabled>解散投票中 · 仅投票可操作</button>
@@ -212,6 +213,10 @@
       <text class="kv-label">结算方式</text>
       <text class="kv-value">{{settleModeText}}</text>
     </view>
+    <view class="kv">
+      <text class="kv-label">需确认</text>
+      <text class="kv-value">{{settleRequiredText}}</text>
+    </view>
     <view wx:if="{{room.settleMode === 'money'}}" class="price-box">
       <view class="form-label">单价（结算时可修改）</view>
       <view class="field">
@@ -238,9 +243,10 @@
   <!-- 二维码 / 邀请 -->
   <sheet visible="{{qrVisible}}" title="邀请好友" subtitle="微信扫一扫或输入房间号加入" bind:close="closeQr">
     <view class="qr-box">
-      <view class="qr-code num">{{room.code}}</view>
-      <view class="qr-tip">房间号</view>
-      <view class="qr-note">微信扫一扫小程序码，或在首页输入房间号加入</view>
+      <image wx:if="{{qrFileID}}" class="qr-image" src="{{qrFileID}}" mode="aspectFit"></image>
+      <view wx:else class="qr-code num">{{room.code}}</view>
+      <view class="qr-tip">{{qrFileID ? '微信扫一扫，加入房间 ' + room.code : '房间号'}}</view>
+      <view wx:if="{{!qrFileID}}" class="qr-note">房间已生成邀请卡；若需小程序码，请发布后重试。也可复制房号或分享卡片邀请。</view>
     </view>
     <view slot="footer" class="sheet-actions">
       <button class="btn btn-ghost" bindtap="copyCode">复制房间号</button>
@@ -300,7 +306,7 @@
     title="是否同意结算"
     content="{{settleRespondText}}"
     cancelText="拒绝"
-    confirmText="同意"
+    confirmText="同意结算"
     bind:confirm="settleAgree"
     bind:cancel="settleReject"
   ></dialog>

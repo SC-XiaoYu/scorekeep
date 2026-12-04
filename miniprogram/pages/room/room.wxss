@@ -362,3 +362,9 @@
   color: var(--ink-2);
   font-weight: 600;
 }
+.qr-image {
+  width: 320rpx;
+  height: 320rpx;
+  border-radius: 16rpx;
+  background: #ffffff;
+}

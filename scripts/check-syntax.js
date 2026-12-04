@@ -18,6 +18,7 @@ const errors = [];
 let jsCount = 0;
 let jsonCount = 0;
 let wxmlCount = 0;
+let wxssCount = 0;
 
 function walk(dir, onFile) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -44,6 +45,24 @@ function checkJson(file) {
     JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (e) {
     errors.push(`${path.relative(ROOT, file)}: ${e.message}`);
+  }
+}
+
+function checkWxss(file) {
+  wxssCount += 1;
+  const src = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  let depth = 0;
+  for (const ch of src) {
+    if (ch === '{') depth += 1;
+    else if (ch === '}') depth -= 1;
+    if (depth < 0) break;
+  }
+  if (depth !== 0) errors.push(`${path.relative(ROOT, file)}: 大括号不配对（${depth}）`);
+  const imp = /@import\s+['"]([^'"]+)['"]/g;
+  let m;
+  while ((m = imp.exec(src))) {
+    const target = path.resolve(path.dirname(file), m[1]);
+    if (!fs.existsSync(target)) errors.push(`${path.relative(ROOT, file)}: @import 不存在 ${m[1]}`);
   }
 }
 
@@ -110,6 +129,7 @@ walk(ROOT, (file) => {
   if (file.endsWith('.js')) checkJs(file);
   else if (file.endsWith('.json')) checkJson(file);
   else if (file.endsWith('.wxml')) checkWxml(file);
+  else if (file.endsWith('.wxss')) checkWxss(file);
 });
 checkAppConfig();
 walk(MP, (file) => {
@@ -121,4 +141,4 @@ if (errors.length) {
   for (const e of errors) console.error(' -', e);
   process.exit(1);
 }
-console.log(`[check:syntax] 通过：${jsCount} 个 JS、${jsonCount} 个 JSON、${wxmlCount} 个 WXML`);
+console.log(`[check:syntax] 通过：${jsCount} 个 JS、${jsonCount} 个 JSON、${wxmlCount} 个 WXML、${wxssCount} 个 WXSS`);

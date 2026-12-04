@@ -53,6 +53,7 @@ Page({
     settlePlayers: [],
     settleTotalText: '',
     settleSubmitting: false,
+    settleRequiredText: '',
     // 结算结果
     result: null,
     resultPlayers: [],
@@ -86,6 +87,7 @@ Page({
     settleProgressText: '',
     // 弹层
     qrVisible: false,
+    qrFileID: '',
     shareVisible: false
   },
 
@@ -132,6 +134,14 @@ Page({
   applyStore(st) {
     if (st.phase === 'closed') {
       this.handleClosed();
+      return;
+    }
+    if (st.phase === 'error' && st.error && ['ERR_NOT_MEMBER', 'ERR_ROOM_NOT_FOUND'].indexOf(st.error.code) >= 0) {
+      if (!this._fatalHandled) {
+        this._fatalHandled = true;
+        toast.error(st.error);
+        setTimeout(() => wx.reLaunch({ url: '/pages/home/home' }), 600);
+      }
       return;
     }
     const room = st.room;
@@ -563,7 +573,7 @@ Page({
     const ok = await confirm.confirmAlways({
       title: '撤回这笔计分？',
       content: `「${record.mainText}」\n需相关玩家确认，全部同意后才会回退净分。`,
-      confirmText: '发起撤回'
+      confirmText: '确认撤回'
     });
     if (!ok) return;
     try {
@@ -581,7 +591,7 @@ Page({
     const ok = await confirm.confirmAlways({
       title: '撤回本批对账？',
       content: '整批计分将回退，匹配作废。需所有净分受影响的玩家确认。',
-      confirmText: '发起撤回'
+      confirmText: '确认撤回'
     });
     if (!ok) return;
     try {
@@ -652,7 +662,7 @@ Page({
       const ok = await confirm.confirmAlways({
         title: '标记无输赢',
         content: '将清除你的本次输入，确定无输赢？',
-        confirmText: '确定'
+        confirmText: '确认'
       });
       if (!ok) return;
     }
@@ -671,7 +681,7 @@ Page({
     const ok = await confirm.confirmAlways({
       title: '取消本次对账？',
       content: '所有人已输入的内容将清空，不影响净分。',
-      confirmText: '重新输入'
+      confirmText: '确认'
     });
     if (!ok) return;
     try {
@@ -713,7 +723,9 @@ Page({
   openSettle() {
     if (!this.data.room) return;
     const priceText = this.data.room.unitPriceCents ? format.price(this.data.room.unitPriceCents) : '';
-    this.setData({ settleVisible: true, settlePriceText: priceText }, () => this.refreshSettlePreview());
+    const others = (this.data.members || []).filter((m) => m.state === 'active' && m.openid !== this._meOpenid);
+    const required = others.length ? `需 ${others.length} 位在房玩家确认` : '无需他人确认，将直接生效';
+    this.setData({ settleVisible: true, settlePriceText: priceText, settleRequiredText: required }, () => this.refreshSettlePreview());
   },
 
   closeSettle() {
@@ -811,12 +823,15 @@ Page({
       return;
     }
     const settled = room.status === 'settled';
+    const onlineCount = this.data.members.filter((m) => m.online && m.state === 'active').length;
+    const unsettledText =
+      onlineCount <= 1
+        ? '当前仅你在房间在线。解散后离线玩家的数据将被清空且不可恢复，确认解散？'
+        : `解散后实时数据清空且不可恢复。需当前在线玩家全票同意（在线 ${onlineCount} 人）。`;
     const ok = await confirm.confirmAlways({
       title: '解散房间',
-      content: settled
-        ? '解散后房间实时数据清空，历史快照仍保留 7 天。'
-        : `解散后实时数据清空且不可恢复。需当前在线玩家全票同意（在线 ${this.data.members.filter((m) => m.online).length} 人）。`,
-      confirmText: settled ? '确认解散' : '发起投票',
+      content: settled ? '解散后房间实时数据清空，历史快照仍保留 7 天。' : unsettledText,
+      confirmText: settled ? '确认解散' : '发起解散',
       danger: true
     });
     if (!ok) return;
@@ -872,8 +887,18 @@ Page({
     wx.setClipboardData({ data: String(code), success: () => toast.show('房间号已复制') });
   },
 
-  showQr() {
+  async showQr() {
     this.setData({ qrVisible: true });
+    if (this.data.qrFileID || this._qrLoading) return;
+    this._qrLoading = true;
+    try {
+      const out = await api.call('room.qrcode', { roomId: this.data.roomId });
+      if (out && out.available && out.fileID) this.setData({ qrFileID: out.fileID });
+    } catch (e) {
+      // 未发布 / 无 openapi 权限：回退房号卡
+    } finally {
+      this._qrLoading = false;
+    }
   },
 
   closeQr() {
@@ -895,7 +920,10 @@ Page({
 
   openPoster() {
     const data = this.buildPosterData();
-    if (!data) return;
+    if (!data) {
+      toast.show('结算结果加载中，请稍后');
+      return;
+    }
     this.setData({ shareVisible: false, posterVisible: true, posterData: data });
   },
 
@@ -922,7 +950,7 @@ Page({
         .confirmAlways({
           title: '离开房间？',
           content: '离开不退出成员身份，房号与净分保留，可随时回来。',
-          confirmText: '离开',
+          confirmText: '确认',
           cancelText: '继续记账'
         })
         .then((ok) => {
@@ -940,7 +968,7 @@ Page({
     const ok = await confirm.confirmAlways({
       title: '退出房间？',
       content: '退出后净分保留，但会取消你待确认的收取与本次对账输入。',
-      confirmText: '退出',
+      confirmText: '确认',
       danger: true
     });
     if (!ok) return;

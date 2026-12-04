@@ -10,19 +10,24 @@ const { releaseCode } = require('./code');
 async function purgeRoomData(db, roomId) {
   const names = ['records', 'batches', 'revoke_requests', 'settlements', 'dissolves', 'room_presence', 'room_members'];
   for (const name of names) {
-    let docs = [];
-    try {
-      const res = await db.collection(name).where({ roomId }).limit(100).get();
-      docs = (res && res.data) || [];
-    } catch (e) {
-      docs = [];
-    }
-    for (const d of docs) {
+    // 单房记录软上限 5000 笔：分页删除，最多 60 轮（6000 条）兜底
+    for (let round = 0; round < 60; round++) {
+      let docs = [];
       try {
-        await db.collection(name).doc(d._id).remove();
+        const res = await db.collection(name).where({ roomId }).limit(100).get();
+        docs = (res && res.data) || [];
       } catch (e) {
-        // 忽略单条失败（下次任务幂等重试）
+        docs = [];
       }
+      if (!docs.length) break;
+      for (const d of docs) {
+        try {
+          await db.collection(name).doc(d._id).remove();
+        } catch (e) {
+          // 忽略单条失败（下次任务幂等重试）
+        }
+      }
+      if (docs.length < 100) break;
     }
   }
 }

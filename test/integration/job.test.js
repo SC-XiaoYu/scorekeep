@@ -169,3 +169,47 @@ test('J-11 历史 7 天清理 / J-13 tombstone 30 天物理删除', async () => 
   assert.ok(out2.J13 >= 1);
   await assert.rejects(() => h.db.collection('rooms').doc(room.roomId).get());
 });
+
+test('J-2 对账应用续跑：阶段 1 已落结果但未应用时继续推进', async () => {
+  const h = createHarness();
+  const room = await h.threePlayerRoom();
+  await h.act('A', 'record.unspecifiedSubmit', { roomId: room.roomId, direction: 'credit', amount: 40 });
+  await h.act('B', 'record.unspecifiedSubmit', { roomId: room.roomId, direction: 'debit', amount: 40 });
+  const batch = (await h.batches(room.roomId))[0];
+  assert.strictEqual(batch.status, 'collecting');
+
+  // 人为模拟阶段 1 完成后崩溃：批次 reconciling + 游标，记录仍 pending_reconcile
+  const entries = batch.entries;
+  await h.db.collection('batches').doc(batch._id).update({
+    data: {
+      status: 'reconciling',
+      closedAt: h.now(),
+      closeTrigger: 'manual',
+      creditTotal: 40,
+      debitTotal: 40,
+      diff: 0,
+      matchings: [],
+      applyCursor: {
+        dir: 'balanced',
+        recordIds: entries.map((e) => e.recordId),
+        memberOpenids: ['A', 'B'],
+        recIdx: 0,
+        memIdx: 0
+      },
+      appliedAt: null
+    }
+  });
+
+  const out = await batchTask.run(ctxOf(h));
+  assert.ok(out.J2 >= 1);
+  const after = (await h.batches(room.roomId)).find((b) => b._id === batch._id);
+  assert.strictEqual(after.status, 'balanced');
+  assert.ok(after.appliedAt);
+  const records = await h.records(room.roomId);
+  assert.ok(records.every((r) => r.status === 'effective'));
+  const scores = await h.netScores(room.roomId);
+  assert.strictEqual(scores.A, 40);
+  assert.strictEqual(scores.B, -40);
+  assert.strictEqual(await h.sum(room.roomId), 0);
+  assert.strictEqual((await h.room(room.roomId)).activeBatchId, null);
+});

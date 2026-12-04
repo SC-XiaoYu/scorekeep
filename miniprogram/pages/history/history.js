@@ -25,6 +25,7 @@ Page({
     reportTotalsText: '',
     posterVisible: false,
     posterData: null,
+    posterAnonymous: false,
     roomId: ''
   },
 
@@ -201,7 +202,7 @@ Page({
   async openPoster() {
     if (!this.data.roomId) return;
     try {
-      const data = await api.call('history.poster', { roomId: this.data.roomId, anonymous: false });
+      const data = await api.call('history.poster', { roomId: this.data.roomId, anonymous: !!this.data.posterAnonymous });
       this.setData({ posterVisible: true, posterData: data });
     } catch (e) {
       toast.error(e);
@@ -210,6 +211,10 @@ Page({
 
   closePoster() {
     this.setData({ posterVisible: false });
+  },
+
+  togglePosterAnonymous(e) {
+    this.setData({ posterAnonymous: !!e.detail.value });
   },
 
   onPosterSaved() {

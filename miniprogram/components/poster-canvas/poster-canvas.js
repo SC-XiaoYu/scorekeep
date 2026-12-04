@@ -35,6 +35,7 @@ Component({
     }
   },
   methods: {
+    noop() {},
     prepare() {
       const d = this.data.payload || {};
       const count = (d.players || []).length;

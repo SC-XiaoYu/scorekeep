@@ -14,7 +14,17 @@ Page({
 
   onLoad(query) {
     const q = query || {};
-    this.setData({ theme: theme.get(), code: q.code || '' });
+    let code = q.code || '';
+    // 小程序码 scene 参数（房间号），需先解码
+    if (!code && q.scene) {
+      try {
+        const scene = decodeURIComponent(q.scene);
+        if (/^\d{6}$/.test(scene)) code = scene;
+      } catch (e) {
+        // ignore
+      }
+    }
+    this.setData({ theme: theme.get(), code });
     this.offTheme = theme.onChange((t) => this.setData({ theme: t }));
     this.boot();
   },

@@ -142,3 +142,35 @@ test('撤回发起人可主动取消', async () => {
   assert.strictEqual(doc.status, 'effective');
   assert.strictEqual((await h.room(room.roomId)).pending.revoke, null);
 });
+
+test('撤回期间发起收取：撤回取消且 pending.charge 与 revoke 不互相覆盖', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.act('B', 'room.join', { code: room.code });
+  const rec = await h.act('A', 'record.pay', { roomId: room.roomId, toOpenid: 'B', amount: 10 });
+  const req = await h.act('A', 'revoke.request', { roomId: room.roomId, targetType: 'record', targetId: rec.recordId });
+  await h.act('B', 'record.chargeCreate', { roomId: room.roomId, fromOpenid: 'A', amount: 5 });
+
+  const revokeDoc = (await h.db.collection('revoke_requests').doc(req.revokeId).get()).data;
+  assert.strictEqual(revokeDoc.status, 'cancelled');
+  const roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.pending.revoke, null, '撤回摘要必须被清空');
+  assert.strictEqual(roomDoc.pending.charge.count, 1, '收取摘要必须保留');
+  assert.strictEqual(roomDoc.activeRevokeId, null);
+});
+
+test('撤回期间提交不指定收付：撤回取消且批次摘要保留', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.act('B', 'room.join', { code: room.code });
+  const rec = await h.act('A', 'record.pay', { roomId: room.roomId, toOpenid: 'B', amount: 10 });
+  const req = await h.act('A', 'revoke.request', { roomId: room.roomId, targetType: 'record', targetId: rec.recordId });
+  await h.act('B', 'record.unspecifiedSubmit', { roomId: room.roomId, direction: 'debit', amount: 10 });
+
+  const revokeDoc = (await h.db.collection('revoke_requests').doc(req.revokeId).get()).data;
+  assert.strictEqual(revokeDoc.status, 'cancelled');
+  const roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.pending.revoke, null);
+  assert.ok(roomDoc.pending.batch && roomDoc.pending.batch.batchId);
+  assert.ok(roomDoc.activeBatchId);
+});
