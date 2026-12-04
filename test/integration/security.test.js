@@ -193,7 +193,7 @@ test('P0-4 批次收尾不摘掉阶段 2 期间新建的批次', async () => {
   });
   const newBatchId = 'bat_new';
   await h.db.collection('batches').doc(newBatchId).set({
-    data: { _id: newBatchId, roomId: room.roomId, status: 'collecting', entries: [], noWinOpenids: [] }
+    data: { roomId: room.roomId, status: 'collecting', entries: [], noWinOpenids: [] }
   });
   const roomDoc = await h.room(room.roomId);
   await h.db.collection('rooms').doc(room.roomId).update({

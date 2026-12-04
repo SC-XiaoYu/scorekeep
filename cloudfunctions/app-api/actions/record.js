@@ -6,7 +6,7 @@ const time = require('../core/time');
 const validate = require('../core/validate');
 const matching = require('../core/matching');
 const { err } = require('../lib/errors');
-const { withRoomTx, getDoc, fetchAll, memberId, txMember, isDocNotFound, newId } = require('../lib/db');
+const { withRoomTx, getDoc, fetchAll, memberId, txMember, isDocNotFound, newId, withoutId } = require('../lib/db');
 const guard = require('../lib/guard');
 const { emptyPending, mergePending, enqueueCharge, dequeueCharge } = require('../lib/pending');
 const { cancelPendingRevokeIfAny } = require('../lib/apply');
@@ -71,7 +71,7 @@ async function recordPay(ctx, payload) {
       toOpenid,
       effectiveAt: now
     });
-    await tx.collection('records').doc(record._id).set({ data: record });
+    await tx.collection('records').doc(record._id).set({ data: withoutId(record) });
     await tx.collection('room_members').doc(me._id).update({ data: { netScore: db.command.inc(-amount), updatedAt: now } });
     await tx.collection('room_members').doc(to._id).update({ data: { netScore: db.command.inc(amount), updatedAt: now } });
     const cancelledRevoke = await cancelPendingRevokeIfAny(tx, room, now);
@@ -121,7 +121,7 @@ async function chargeCreate(ctx, payload) {
       fromOpenid,
       toOpenid: ctx.openid
     });
-    await tx.collection('records').doc(record._id).set({ data: record });
+    await tx.collection('records').doc(record._id).set({ data: withoutId(record) });
     // 新增记账 → 取消待确认撤回（PRD 4.8.3），再基于「已清空 revoke」的摘要入队
     const cancelledRevoke = await cancelPendingRevokeIfAny(tx, room, now);
     const basePending = cancelledRevoke
@@ -284,7 +284,6 @@ async function unspecifiedSubmit(ctx, payload) {
       activeBatchId = batchId;
       await tx.collection('batches').doc(batchId).set({
         data: {
-          _id: batchId,
           roomId,
           status: BATCH_STATUS.COLLECTING,
           initiatorOpenid: ctx.openid,
@@ -309,7 +308,7 @@ async function unspecifiedSubmit(ctx, payload) {
     record.batchId = batchId;
     entries.push({ openid: ctx.openid, recordId, direction, amount, seq });
     const totals = recomputeBatch(entries);
-    await tx.collection('records').doc(recordId).set({ data: record });
+    await tx.collection('records').doc(recordId).set({ data: withoutId(record) });
     await tx.collection('batches').doc(batchId).update({
       data: {
         entries: totals.entries,

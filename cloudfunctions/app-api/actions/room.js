@@ -50,7 +50,6 @@ async function createRoom(ctx, payload) {
     code = await allocCode(tx, roomId, now);
     await tx.collection('rooms').doc(roomId).set({
       data: {
-        _id: roomId,
         code,
         ownerOpenid: ctx.openid,
         settleMode,
@@ -85,7 +84,6 @@ async function createRoom(ctx, payload) {
     });
     await tx.collection('room_members').doc(memberId(roomId, ctx.openid)).set({
       data: {
-        _id: memberId(roomId, ctx.openid),
         roomId,
         openid: ctx.openid,
         nickName: (user && user.nickName) || '微信用户',
@@ -168,7 +166,6 @@ async function joinRoom(ctx, payload) {
     if (r.status !== ROOM_STATUS.PLAYING) throw err(r.status === ROOM_STATUS.SETTLED ? 'ERR_ROOM_NOT_JOINABLE' : 'ERR_ROOM_LOCKED');
     await tx.collection('room_members').doc(memberId(r._id, ctx.openid)).set({
       data: {
-        _id: memberId(r._id, ctx.openid),
         roomId: r._id,
         openid: ctx.openid,
         nickName: (user && user.nickName) || '微信用户',
@@ -221,6 +218,14 @@ async function heartbeat(ctx, payload) {
   if (!me) throw err('ERR_NOT_MEMBER');
 
   const now = ctx.now();
+  // 离场成员不能保持 room 在线状态（CR-15）
+  if (me.state !== MEMBER_STATE.ACTIVE) {
+    await touchPresence(db, roomId, ctx.openid, 'other', now);
+    return {
+      data: { serverNow: now, onlineCount: await onlineCount(db, roomId, now), autoReconciled: false },
+      rev: null
+    };
+  }
   await touchPresence(db, roomId, ctx.openid, page, now);
 
   // 心跳同时充当自动对账条件检查器（PRD 4.7.3、开发文档 4.7.4）
@@ -236,6 +241,11 @@ async function leaveRoom(ctx, payload) {
   const db = ctx.db;
   const roomId = payload && payload.roomId;
   if (!roomId) throw err('ERR_INVALID_PARAM');
+  const room = await getDoc(db, 'rooms', roomId);
+  if (!room) throw err('ERR_ROOM_NOT_FOUND');
+  if (room.isDeleted) throw err('ERR_ROOM_DISBANDED');
+  const me = await getDoc(db, 'room_members', memberId(roomId, ctx.openid));
+  if (!me) throw err('ERR_NOT_MEMBER');
   await touchPresence(db, roomId, ctx.openid, 'other', ctx.now());
   return { data: { ok: true }, rev: null };
 }
@@ -319,9 +329,12 @@ async function exitRoom(ctx, payload) {
       }
     }
 
-    // 3) 本人相关撤回失败
-    if (pending.revoke) {
-      await tx.collection('revoke_requests').doc(pending.revoke.requestId).update({
+    // 3) 本人相关撤回失败（仅发起人或确认人离场才失败，CR-17）
+    const rv = pending.revoke;
+    const revokeInvolvesMe =
+      rv && (rv.initiatorOpenid === ctx.openid || (rv.requiredOpenids || []).indexOf(ctx.openid) >= 0);
+    if (revokeInvolvesMe) {
+      await tx.collection('revoke_requests').doc(rv.requestId).update({
         data: { status: 'rejected', resolveReason: 'left_room', resolvedAt: now }
       });
       pending.revoke = null;
@@ -434,7 +447,6 @@ async function dissolveRequest(ctx, payload) {
     const dissolveId = newId('dis');
     await db.collection('dissolves').doc(dissolveId).set({
       data: {
-        _id: dissolveId,
         roomId,
         initiatorOpenid: ctx.openid,
         kind: 'owner_settled',
@@ -474,7 +486,6 @@ async function dissolveRequest(ctx, payload) {
     guard.assertNoBlockingForDissolve(r, now);
     await tx.collection('dissolves').doc(dissolveId).set({
       data: {
-        _id: dissolveId,
         roomId,
         initiatorOpenid: ctx.openid,
         kind: 'owner_unsettled',
@@ -605,6 +616,16 @@ async function renewRespond(ctx, payload) {
   await withRoomTx(db, roomId, async (tx, room) => {
     if (room.renewState !== 'pending' || !room.pending || !room.pending.renew) throw err('ERR_RENEW_CLOSED');
     const renew = room.pending.renew;
+    if (!renew.deadlineAt || renew.deadlineAt <= now) throw err('ERR_RENEW_CLOSED');
+    const me = await txMember(tx, roomId, ctx.openid);
+    guard.assertActiveMember(me);
+    let presence = null;
+    try {
+      presence = (await tx.collection('room_presence').doc(`${roomId}_${ctx.openid}`).get()).data;
+    } catch (e) {
+      presence = null;
+    }
+    if (!guard.isOnline(presence, now)) throw err('ERR_RENEW_CLOSED', { reason: 'offline' });
     if ((renew.requiredOpenids || []).indexOf(ctx.openid) === -1) throw err('ERR_NOT_MEMBER');
     if (!accept) {
       outcome = 'failed';

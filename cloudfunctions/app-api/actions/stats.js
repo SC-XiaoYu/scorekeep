@@ -28,19 +28,24 @@ async function statsMonth(ctx, payload) {
   );
   const now = ctx.now();
   const byDate = {};
+  const allRooms = new Set();
   let totalScore = 0;
   for (const r of rows) {
     totalScore += r.netScore || 0;
-    const d = byDate[r.date] || (byDate[r.date] = { date: r.date, score: 0, rooms: 0, hasDetail: false });
+    allRooms.add(r.roomId);
+    const d = byDate[r.date] || (byDate[r.date] = { date: r.date, score: 0, roomIds: new Set(), hasDetail: false });
     d.score += r.netScore || 0;
-    d.rooms += 1;
+    d.roomIds.add(r.roomId);
     if ((r.settledAt || 0) + C.HISTORY_TTL_MS > now) d.hasDetail = true;
   }
   const days = Object.keys(byDate)
     .sort()
-    .map((d) => byDate[d]);
+    .map((k) => {
+      const d = byDate[k];
+      return { date: d.date, score: d.score, rooms: d.roomIds.size, hasDetail: d.hasDetail };
+    });
   return {
-    data: { month, totalScore, totalRooms: rows.length, days },
+    data: { month, totalScore, totalRooms: allRooms.size, days },
     rev: null
   };
 }
@@ -53,9 +58,15 @@ async function statsDay(ctx, payload) {
     { pageSize: 100, maxPages: 2 }
   );
   const now = ctx.now();
+  const seen = new Set();
   const rooms = rows
     .slice()
     .sort((a, b) => (b.settledAt || 0) - (a.settledAt || 0))
+    .filter((r) => {
+      if (seen.has(r.roomId)) return false;
+      seen.add(r.roomId);
+      return true;
+    })
     .map((r) => ({
       roomId: r.roomId,
       roomCode: r.roomCode,

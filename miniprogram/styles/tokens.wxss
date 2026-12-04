@@ -20,6 +20,10 @@ page,
   --danger-bg: #fbecec;
   --mask: rgba(13, 24, 20, 0.42);
   --shadow: 0 6rpx 24rpx rgba(21, 34, 32, 0.06);
+  --brand-shadow: 0 16rpx 36rpx rgba(30, 138, 99, 0.22);
+  --on-brand: #ffffff;
+  --on-brand-soft: rgba(255, 255, 255, 0.18);
+  --on-brand-sub: rgba(255, 255, 255, 0.82);
 
   /* 间距阶梯 4/8/10/12/14/16/20/24/30（px → rpx ×2） */
   --sp-1: 8rpx;

@@ -7,7 +7,7 @@ const C = require('../core/constants');
 const score = require('../core/score');
 const revokeCore = require('../core/revoke');
 const { err } = require('../lib/errors');
-const { withRoomTx, getDoc, listRecords, listBatches, memberId, txMember, newId } = require('../lib/db');
+const { withRoomTx, getDoc, listRecords, listBatches, memberId, txMember, newId, withoutId } = require('../lib/db');
 const { mergePending } = require('../lib/pending');
 const { applyRevokeResult } = require('../lib/apply');
 const guard = require('../lib/guard');
@@ -48,7 +48,7 @@ async function revokeRequest(ctx, payload) {
   guard.assertNoBlockingForRevoke(room);
 
   const records = await listRecords(db, roomId, 200);
-  const batches = await listBatches(db, roomId, 20);
+  const batches = await listBatches(db, roomId, 100);
   const unit = revokeCore.latestUnit(records, batches);
   if (!unit) throw err('ERR_REVOKE_NOT_LATEST');
   if (!revokeCore.isTargetLatest(unit, targetType, targetId)) throw err('ERR_REVOKE_NOT_LATEST');
@@ -95,7 +95,7 @@ async function revokeRequest(ctx, payload) {
     guard.assertNoBlockingForRevoke(r);
     const seqNow = r.seq || 0;
     if (seqNow !== (room.seq || 0)) throw err('ERR_REVOKE_NOT_LATEST');
-    await tx.collection('revoke_requests').doc(revokeId).set({ data: doc });
+    await tx.collection('revoke_requests').doc(revokeId).set({ data: withoutId(doc) });
     const patch = {};
     if (!autoPass) {
       patch.activeRevokeId = revokeId;

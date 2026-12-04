@@ -60,7 +60,6 @@ async function settleRequest(ctx, payload) {
     guard.assertNoBlockingForSettle(r, r.memberCount || 0);
     await tx.collection('settlements').doc(settlementId).set({
       data: {
-        _id: settlementId,
         roomId,
         initiatorOpenid: ctx.openid,
         settleMode: mode,

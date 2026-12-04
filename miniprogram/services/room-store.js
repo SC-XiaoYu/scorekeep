@@ -24,6 +24,7 @@ const st = {
   labels: [],
   onlineCount: 0,
   recordCount: 0,
+  recordsHasMore: false,
   onlyMine: false,
   pendingCharge: null,
   error: null
@@ -210,6 +211,7 @@ function applySnapshot(data) {
   st.permissions = data.permissions || {};
   st.onlineCount = data.onlineCount || 0;
   st.recordCount = data.recordCount || 0;
+  st.recordsHasMore = !!data.recordsHasMore;
   st.pendingCharge = data.pendingCharge || null;
   decorate();
 }
@@ -221,6 +223,17 @@ async function refresh() {
   try {
     const data = await api.call('room.get', { roomId });
     applySnapshot(data);
+    // 刷新时保持「只看自己」筛选，避免 50 条全量覆盖筛选结果（CR-19）
+    if (st.onlyMine) {
+      try {
+        const filtered = await api.call('record.list', { roomId, onlyMine: true, limit: 50 });
+        st.records = filtered.list || [];
+        st.recordsHasMore = !!filtered.nextBeforeSeq;
+        decorate();
+      } catch (e) {
+        // 保留已应用的快照
+      }
+    }
     st.phase = 'ready';
     st.conn = 'on';
     st.error = null;
@@ -350,6 +363,7 @@ async function setOnlyMine(flag) {
   try {
     const data = await api.call('record.list', { roomId, onlyMine: st.onlyMine, limit: 50 });
     st.records = data.list || [];
+    st.recordsHasMore = !!data.nextBeforeSeq;
     decorate();
   } catch (e) {
     // 保留原列表
@@ -371,6 +385,7 @@ async function loadMore() {
     const more = (data.list || []).filter((r) => !exist.has(r._id));
     if (!more.length) return false;
     st.records = st.records.concat(more);
+    st.recordsHasMore = !!data.nextBeforeSeq;
     decorate();
     emit();
     return true;

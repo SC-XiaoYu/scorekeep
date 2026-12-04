@@ -9,7 +9,7 @@ const C = require('../core/constants');
 const money = require('../core/money');
 const { now: clockNow, shanghaiDate } = require('../core/time');
 const { err } = require('./errors');
-const { withRoomTx, getDoc, fetchAll, memberId } = require('./db');
+const { withRoomTx, getDoc, fetchAll, memberId, withoutId } = require('./db');
 const { emptyPending } = require('./pending');
 const guard = require('./guard');
 const { sumScores } = require('../core/score');
@@ -154,7 +154,7 @@ async function completeSettlement(db, roomId, settlementId) {
     expireAt: settledAt + C.HISTORY_TTL_MS,
     createdAt: clockNow()
   };
-  await db.collection('history_snapshots').doc(settlementId).set({ data: snapshot });
+  await db.collection('history_snapshots').doc(settlementId).set({ data: withoutId(snapshot) });
 
   // 每日汇总：每位参与者一条，长期保留（PRD 4.13.1）
   await Promise.all(

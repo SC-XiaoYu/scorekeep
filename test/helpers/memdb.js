@@ -106,7 +106,8 @@ function duplicate(id) {
 }
 
 class MemDB {
-  constructor() {
+  constructor(options) {
+    this.options = options || {};
     this.store = Object.create(null);
     this.command = command;
     this._failNext = null;
@@ -128,7 +129,7 @@ class MemDB {
       throw new Error(msg);
     }
     const snapshot = clone(this.store);
-    const tx = new MemDB();
+    const tx = new MemDB(this.options);
     tx.store = snapshot;
     try {
       const result = await fn(tx);
@@ -190,6 +191,13 @@ class DocRef {
     return { data: clone(doc) };
   }
   async set({ data }) {
+    // 模拟微信云数据库：doc(id).set 的 data 不能带 _id（-501007）
+    if (this.db.options && this.db.options.strictSetId && data && Object.prototype.hasOwnProperty.call(data, '_id')) {
+      const e = new Error('不能更新_id的值');
+      e.errCode = -501007;
+      e.errMsg = 'document.set:fail -501007 invalid parameters. 不能更新_id的值';
+      throw e;
+    }
     this._docs()[this.id] = clone(Object.assign({}, data, { _id: this.id }));
     return { _id: this.id, stats: { created: 1, updated: 0 } };
   }

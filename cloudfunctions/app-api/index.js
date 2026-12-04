@@ -8,7 +8,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
 const db = cloud.database();
 const { AppError, isAppError, messageOf, err } = require('./lib/errors');
-const { getDoc, fetchAll } = require('./lib/db');
+const { getDoc, fetchAll, withoutId } = require('./lib/db');
 const { now } = require('./core/time');
 const { NOTICE_VERSION, OP_LOG_TTL_MS } = require('./core/constants');
 const { buildRoomView } = require('./lib/view');
@@ -105,7 +105,7 @@ async function ensureUser(openid) {
       updatedAt: ts,
       lastLoginAt: ts
     };
-    await db.collection('users').doc(openid).set({ data: user });
+    await db.collection('users').doc(openid).set({ data: withoutId(user) });
   }
   return user;
 }
@@ -161,6 +161,21 @@ async function finishRequest(key, patch) {
   } catch (e) {
     // 日志失败不影响主流程
   }
+}
+
+/** 在限流前先查幂等回放：重试/回放不应被限流拦截（CR-21） */
+async function peekRequest(openid, requestId, payloadHash) {
+  const key = `${openid}_${requestId}`;
+  const existing = await getDoc(db, 'op_logs', key);
+  if (!existing) return null;
+  if (existing.payloadHash && existing.payloadHash !== payloadHash) throw err('ERR_IDEMPOTENT_MISMATCH');
+  if (existing.result === 'ok') return { replay: true, data: existing.response || null };
+  if (existing.result === 'error') {
+    throw new AppError(existing.code || 'ERR_INTERNAL', existing.detail && existing.detail.detail);
+  }
+  const age = now() - (existing.createdAt || 0);
+  if (age < 30000) return { replay: true, inFlight: true };
+  return null;
 }
 
 /** 限流：按 op_logs 分钟窗口计数（8.4） */
@@ -229,8 +244,14 @@ exports.main = async (event) => {
     user = await ensureUser(openid);
 
     if (isWrite) {
-      await rateLimit(openid, action);
       const payloadHash = hashPayload(action, payload);
+      const peek = await peekRequest(openid, requestId, payloadHash);
+      if (peek) {
+        if (peek.inFlight) return fail('ERR_RATE_LIMITED', { reason: 'in_flight' });
+        if (peek.data) return { ok: true, data: peek.data, serverTime: serverTime(), rev: null, replayed: true };
+        return fail('ERR_INTERNAL', { reason: 'replay_missing' });
+      }
+      await rateLimit(openid, action);
       claim = await claimRequest(openid, requestId, action, payloadHash);
       if (claim.replay) {
         if (claim.inFlight) return fail('ERR_RATE_LIMITED', { reason: 'in_flight' });

@@ -7,13 +7,20 @@ const toast = require('../../utils/toast');
 const format = require('../../utils/format');
 const money = require('../../core/money');
 
+function displayName(name) {
+  const arr = Array.from(String(name || '微信用户'));
+  return arr.length > 8 ? arr.slice(0, 8).join('') + '…' : arr.join('');
+}
+
 Page({
   data: {
     theme: 'light',
     user: { nickName: '微信用户', avatarFileID: null },
     avatarColor: '#1E8A63',
     avatarText: '微',
+    displayNick: '微信用户',
     joinCode: '',
+    joinFocus: false,
     canJoin: false,
     joining: false,
     createVisible: false,
@@ -52,8 +59,17 @@ Page({
     this.setData({
       user: u,
       avatarColor: format.avatarColor(u.openid || u.nickName),
-      avatarText: format.avatarText(u.nickName)
+      avatarText: format.avatarText(u.nickName),
+      displayNick: displayName(u.nickName)
     });
+  },
+
+  onCodeFocus() {
+    this.setData({ joinFocus: true });
+  },
+
+  onCodeBlur() {
+    this.setData({ joinFocus: false });
   },
 
   onCodeInput(e) {

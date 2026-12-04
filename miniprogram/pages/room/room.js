@@ -176,7 +176,7 @@ Page({
       activeBatch,
       latestUnit: st.latestUnit || null,
       onlyMine: st.onlyMine,
-      hasMore: (st.records || []).length >= 50,
+      hasMore: !!st.recordsHasMore,
       targets: (st.members || []).filter((m) => m.state === 'active' && m.openid !== (st.me && st.me.openid))
     };
     if (room && room.status === 'settling' && room.pending && room.pending.settlement) {
@@ -1051,7 +1051,7 @@ Page({
 
   onBack() {
     const room = this.data.room;
-    if (room && room.status !== 'settled' && !this.data._closed) {
+    if (room && room.status !== 'settled') {
       confirm
         .confirmAlways({
           title: '离开房间？',

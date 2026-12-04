@@ -5,7 +5,7 @@ const C = require('../core/constants');
 const time = require('../core/time');
 const validate = require('../core/validate');
 const { err } = require('../lib/errors');
-const { getDoc, fetchAll, memberId } = require('../lib/db');
+const { getDoc, fetchAll, memberId, withoutId } = require('../lib/db');
 
 const { NOTICE_VERSION } = C;
 
@@ -33,7 +33,7 @@ async function sessionLogin(ctx) {
       updatedAt: now,
       lastLoginAt: now
     };
-    await db.collection('users').doc(ctx.openid).set({ data: user });
+    await db.collection('users').doc(ctx.openid).set({ data: withoutId(user) });
   } else {
     user.lastLoginAt = now;
     await db.collection('users').doc(ctx.openid).update({ data: { lastLoginAt: now } });

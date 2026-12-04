@@ -84,7 +84,7 @@ async function buildRoomView(db, room, openid, opts) {
       .orderBy('seq', 'desc')
       .limit(permissionWindow)
       .get(),
-    db.collection('batches').where({ roomId: room._id }).limit(20).get(),
+    db.collection('batches').where({ roomId: room._id }).limit(100).get(),
     db.collection('records').where({ roomId: room._id }).count(),
     db
       .collection('records')
@@ -96,7 +96,7 @@ async function buildRoomView(db, room, openid, opts) {
   const members = (membersRes && membersRes.data) || [];
   const presence = (presenceRes && presenceRes.data) || [];
   const records = (recordsRes && recordsRes.data) || [];
-  const batches = (batchesRes && batchesRes.data) || [];
+  const batches = ((batchesRes && batchesRes.data) || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const pendingCharges = (chargeRes && chargeRes.data) || [];
   const onlineSet = new Set(presence.filter((p) => isOnline(p, now)).map((p) => p.openid));
   const me = members.find((m) => m.openid === openid) || null;

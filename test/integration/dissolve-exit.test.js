@@ -155,3 +155,17 @@ test('离场：撤销本人批次输入，批次保留他人输入', async () =>
   assert.strictEqual(bRec.status, 'cancelled');
   assert.strictEqual(bRec.cancelReason, 'left_room');
 });
+
+test('仅房主一人：canDissolve 可见，发起后直接 autoPassed、不进入投票/冷却', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  const view = await h.act('A', 'room.get', { roomId: room.roomId });
+  assert.strictEqual(view.permissions.canDissolve, true);
+
+  const out = await h.act('A', 'room.dissolveRequest', { roomId: room.roomId });
+  assert.strictEqual(out.autoPassed, true);
+  const roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.isDeleted, true);
+  assert.strictEqual(roomDoc.disbandReason, 'owner_unsettled');
+  assert.strictEqual(roomDoc.ownerDissolveCooldownUntil, null);
+});

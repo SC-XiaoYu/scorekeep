@@ -30,13 +30,20 @@ async function claim(name) {
   }
 }
 
-exports.main = async () => {
+exports.main = async (event) => {
   const ctx = { db, cloud, now };
+  // 支持手动调用：{ task: 'all' } 或 { task: 'J-1' }（任务组）；手动调用跳过分钟锁
+  const requested = event && event.task;
+  const manual = !!requested;
+  const list = !requested || requested === 'all' ? tasks : tasks.filter((t) => t.id === requested);
   const results = {};
-  for (const task of tasks) {
+  if (!list.length) {
+    return { ok: false, code: 'ERR_UNKNOWN_TASK', task: requested, at: now() };
+  }
+  for (const task of list) {
     const key = task.id;
     try {
-      if (!(await claim(key))) {
+      if (!manual && !(await claim(key))) {
         results[key] = 'skipped';
         continue;
       }
@@ -47,5 +54,5 @@ exports.main = async () => {
       console.error('[job-timer] task failed', key, e && e.stack ? e.stack : e);
     }
   }
-  return { ok: true, at: now(), results };
+  return { ok: true, at: now(), manual, results };
 };

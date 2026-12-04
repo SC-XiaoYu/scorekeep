@@ -140,7 +140,7 @@ test('J-3 撤回 10 分钟超时 / J-4 解散投票超时 / J-17 jobs 清理', a
   assert.ok(roomDoc.ownerDissolveCooldownUntil > h.now());
 
   await h.db.collection('jobs').doc('job_X_1').set({
-    data: { _id: 'job_X_1', task: 'J-1', at: 1, expireAt: h.now() - 1 }
+    data: { task: 'J-1', at: 1, expireAt: h.now() - 1 }
   });
   out = await revokeTask.run(ctxOf(h));
   assert.ok(out.J17 >= 1);

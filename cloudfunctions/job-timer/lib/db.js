@@ -117,8 +117,10 @@ async function listRecords(db, roomId, limit) {
 }
 
 async function listBatches(db, roomId, limit) {
-  const res = await db.collection('batches').where({ roomId }).limit(limit || 20).get();
-  return (res && res.data) || [];
+  const res = await db.collection('batches').where({ roomId }).limit(limit || 100).get();
+  const list = (res && res.data) || [];
+  // 按创建时间倒序，避免只取到最早批次（CR-14）
+  return list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 
 /** ID：前缀 + 时间序 base36 + 随机 */
@@ -148,6 +150,14 @@ async function txMember(tx, roomId, openid) {
   }
 }
 
+/** 去掉 _id：doc(id).set 的 data 不能带 _id（微信云数据库 -501007） */
+function withoutId(doc) {
+  if (!doc || typeof doc !== 'object') return doc;
+  const data = Object.assign({}, doc);
+  delete data._id;
+  return data;
+}
+
 module.exports = {
   isWriteConflict,
   isDuplicateKey,
@@ -163,5 +173,6 @@ module.exports = {
   newId,
   memberId,
   getMember,
-  txMember
+  txMember,
+  withoutId
 };

@@ -80,8 +80,10 @@ async function run(ctx) {
     }
   }
 
-  // J-14 不变量巡检（抽样 20 个进行中房间；只告警不修复）
-  const sample = await db
+  // J-14 不变量巡检（每 10 分钟抽样 20 个进行中房间；只告警不修复）
+  const sample = Math.floor(now / 60000) % 10 !== 0
+    ? { data: [] }
+    : await db
     .collection('rooms')
     .where({ isDeleted: false, status: C.ROOM_STATUS.PLAYING })
     .limit(20)

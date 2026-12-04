@@ -1,48 +1,57 @@
-<view class="page theme-{{theme}}">
+<view class="page theme-{{theme}} home-page">
   <view class="home-head">
     <view class="user" bindtap="goMe">
       <view class="avatar" style="background:{{avatarColor}};">
         <image wx:if="{{user.avatarFileID}}" class="avatar-img" src="{{user.avatarFileID}}" mode="aspectFill"></image>
         <text wx:else>{{avatarText}}</text>
       </view>
-      <text class="nick ellipsis">{{user.nickName || '微信用户'}}</text>
+      <text class="nick ellipsis">{{displayNick || '微信用户'}}</text>
     </view>
   </view>
 
-  <view class="page-pad">
+  <view class="home-body">
     <view class="brand-block">
       <view class="brand-title">小牌本</view>
       <view class="brand-sub">简约打牌记账</view>
     </view>
 
-    <button class="btn btn-primary create-btn" bindtap="openCreate">
-      <text class="plus">＋</text>
-      <text>创建房间</text>
-    </button>
+    <view class="create-card" bindtap="openCreate" hover-class="create-hover">
+      <view class="create-plus">＋</view>
+      <view class="create-texts">
+        <text class="create-title">创建房间</text>
+        <text class="create-sub">生成 6 位房间号，邀好友入局</text>
+      </view>
+      <view class="create-arrow">›</view>
+    </view>
 
-    <view class="join-card card">
-      <view class="join-label">输入房间号</view>
+    <view class="join-card">
+      <text class="join-label">输入房间号加入</text>
       <view class="join-row">
         <input
-          class="join-input num"
+          class="join-input num {{joinFocus ? 'join-input-focus' : ''}}"
           type="number"
           maxlength="6"
-          placeholder="6 位数字"
+          placeholder="6 位数字房间号"
           placeholder-class="placeholder"
           value="{{joinCode}}"
           bindinput="onCodeInput"
+          bindfocus="onCodeFocus"
+          bindblur="onCodeBlur"
         />
-        <button class="btn {{canJoin ? 'btn-primary' : 'btn-soft'}} join-btn" disabled="{{!canJoin || joining}}" loading="{{joining}}" bindtap="join">加入房间</button>
+        <button class="join-btn {{canJoin ? 'join-btn-on' : ''}}" disabled="{{!canJoin || joining}}" loading="{{joining}}" bindtap="join">加入房间</button>
       </view>
     </view>
 
-    <button class="btn btn-ghost scan-btn" bindtap="scan">扫码加入房间</button>
+    <button class="scan-btn" hover-class="scan-hover" bindtap="scan">
+      <view class="scan-icon"></view>
+      <text>扫码加入房间</text>
+    </button>
 
     <view class="home-foot">
-      <text class="link-muted" bindtap="openNotice">《用户须知》</text>
+      <text class="home-valid">房间默认 24 小时有效，到期可续期一次</text>
+      <text class="home-notice" bindtap="openNotice">《用户须知》</text>
     </view>
   </view>
-
   <sheet visible="{{createVisible}}" title="创建房间" subtitle="生成后可通过房间号 / 二维码 / 分享链接邀请" bind:close="closeCreate">
     <view class="mode-list">
       <view class="mode-item {{settleMode === 'score' ? 'active' : ''}}" data-mode="score" bindtap="pickMode">

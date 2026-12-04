@@ -23,7 +23,7 @@ const DEFAULT_TS = Date.parse('2026-12-04T12:00:00+08:00');
 
 function createHarness(opts) {
   const o = opts || {};
-  const db = new MemDB();
+  const db = new MemDB({ strictSetId: true });
   let clock = o.startAt || DEFAULT_TS;
   cloudTime.setClock(() => clock);
   const now = () => clock;
@@ -51,7 +51,9 @@ function createHarness(opts) {
         updatedAt: ts,
         lastLoginAt: ts
       };
-      await db.collection('users').doc(openid).set({ data: user });
+      const seed = Object.assign({}, user);
+      delete seed._id;
+      await db.collection('users').doc(openid).set({ data: seed });
     }
     return user;
   }

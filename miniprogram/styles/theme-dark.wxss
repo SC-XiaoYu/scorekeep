@@ -19,4 +19,5 @@
   --danger-bg: #2c1b1b;
   --mask: rgba(0, 0, 0, 0.6);
   --shadow: 0 6rpx 24rpx rgba(0, 0, 0, 0.35);
+  --brand-shadow: 0 16rpx 36rpx rgba(63, 174, 132, 0.22);
 }
