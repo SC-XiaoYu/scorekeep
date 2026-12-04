@@ -89,12 +89,9 @@ function checkWxml(file) {
 }
 
 function existsRef(base, ref) {
-  if (ref.startsWith('/')) {
-    const p = path.join(MP, ref.slice(1));
-    return fs.existsSync(p + '.js') || fs.existsSync(p + '.wxml') || fs.existsSync(p + '.json');
-  }
-  const p = path.resolve(base, ref);
-  return fs.existsSync(p + '.js') || fs.existsSync(p + '.wxml') || fs.existsSync(p + '.json');
+  const p = ref.startsWith('/') ? path.join(MP, ref.slice(1)) : path.resolve(base, ref);
+  // 组件/页面必须有 js 与 json；只存在其中一个视为缺文件（审查报告 P2）
+  return fs.existsSync(p + '.js') && fs.existsSync(p + '.json');
 }
 
 function checkAppConfig() {

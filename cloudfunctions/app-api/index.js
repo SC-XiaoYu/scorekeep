@@ -198,7 +198,9 @@ exports.main = async (event) => {
   const startedAt = now();
   const action = event && event.action;
   const requestId = event && event.requestId;
-  const payload = (event && event.payload) || {};
+  const payload = Object.assign({}, (event && event.payload) || {});
+  // 兼容开发文档 §4.1 的顶层 roomId 写法（实际以 payload 为准）
+  if (event && event.roomId && payload.roomId === undefined) payload.roomId = event.roomId;
   const openid = (cloud.getWXContext() && cloud.getWXContext().OPENID) || '';
   const serverTime = () => now();
 

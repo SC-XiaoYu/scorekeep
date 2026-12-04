@@ -1,6 +1,9 @@
 /* 集成测试工装：内存 DB + 直接调用 action（绕过网关的 wx-server-sdk 依赖） */
 'use strict';
 
+// 测试环境提供分享密钥，避免 fail-open 逻辑导致 token 为空
+process.env.SHARE_SECRET = process.env.SHARE_SECRET || 'test-share-secret-0123456789abcdef';
+
 const { MemDB } = require('./memdb');
 const cloudTime = require('../../cloudfunctions/app-api/core/time');
 

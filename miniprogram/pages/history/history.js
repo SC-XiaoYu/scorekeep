@@ -90,7 +90,9 @@ Page({
           });
         });
 
-      const records = (snap.records || []).map((r) => ({
+      const records = (snap.records || [])
+        .filter((r) => r.type === 'pay' || r.type === 'charge')
+        .map((r) => ({
         id: r.id || r._id,
         mainText: this.recordText(r, nameOf),
         timeText: format.timeText(r.at, Date.now()),

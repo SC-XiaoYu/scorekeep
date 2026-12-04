@@ -186,3 +186,21 @@ test('结算被拒绝：房间回到进行中并可继续记账', async () => {
   await h.act('A', 'record.pay', { roomId: room.roomId, toOpenid: 'B', amount: 5 });
   assert.strictEqual((await h.netScores(room.roomId)).A, -5);
 });
+
+test('P1-15 历史快照保留不指定收付的归属人，且只在批次区展示', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.act('B', 'room.join', { code: room.code });
+  await h.act('A', 'record.unspecifiedSubmit', { roomId: room.roomId, direction: 'credit', amount: 40 });
+  await h.act('B', 'record.unspecifiedSubmit', { roomId: room.roomId, direction: 'debit', amount: 40 });
+  const st = await h.act('A', 'settle.request', { roomId: room.roomId });
+  await h.act('B', 'settle.respond', { roomId: room.roomId, settlementId: st.settlementId, accept: true });
+
+  const detail = await h.act('A', 'history.detail', { roomId: room.roomId });
+  assert.strictEqual(detail.available, true);
+  const unspecified = detail.snapshot.records.filter((r) => r.type === 'unspecified');
+  assert.strictEqual(unspecified.length, 2);
+  assert.deepStrictEqual(unspecified.map((r) => r.creator).sort(), ['A', 'B']);
+  assert.strictEqual(detail.snapshot.batches.length, 1);
+  assert.strictEqual(detail.snapshot.batches[0].matchings.length, 1);
+});

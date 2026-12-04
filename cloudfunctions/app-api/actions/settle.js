@@ -135,6 +135,10 @@ async function settleRespond(ctx, payload) {
       throw err('ERR_INVALID_PARAM');
     }
     if (!st || st.status !== 'pending') throw err('ERR_INVALID_PARAM', { reason: 'settle_not_pending' });
+    // 结算请求必须属于当前房间，防止跨房回写状态（审查报告 P0-3）
+    if (st.roomId !== roomId) throw err('ERR_INVALID_PARAM', { reason: 'room_mismatch' });
+    const me = await txMember(tx, roomId, ctx.openid);
+    guard.assertActiveMember(me);
     if ((st.requiredOpenids || []).indexOf(ctx.openid) === -1) throw err('ERR_NOT_MEMBER');
 
     if (!accept) {

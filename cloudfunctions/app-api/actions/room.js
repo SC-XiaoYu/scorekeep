@@ -135,8 +135,17 @@ async function joinRoom(ctx, payload) {
 
   const me = await getDoc(db, 'room_members', memberId(room._id, ctx.openid));
   if (me) {
+    // 房态优先于「离场恢复」：已结算/结算中/解散投票中不再把成员复活（审查报告 P0-7）
+    if (room.status !== ROOM_STATUS.PLAYING) {
+      if (me.state === MEMBER_STATE.LEFT) {
+        throw err(room.status === ROOM_STATUS.SETTLED ? 'ERR_ROOM_NOT_JOINABLE' : 'ERR_ROOM_LOCKED');
+      }
+      await touchPresence(db, room._id, ctx.openid, 'room', now);
+      return { data: { roomId: room._id, code: room.code, isMember: true, status: room.status }, rev: room.rev };
+    }
     if (me.state === MEMBER_STATE.LEFT) {
       await withRoomTx(db, room._id, async (tx, r) => {
+        if (r.status !== ROOM_STATUS.PLAYING) throw err('ERR_ROOM_LOCKED');
         await tx.collection('room_members').doc(me._id).update({
           data: { state: MEMBER_STATE.ACTIVE, leftAt: null, updatedAt: now }
         });

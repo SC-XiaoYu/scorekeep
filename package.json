@@ -6,9 +6,9 @@
   "scripts": {
     "sync:core": "node scripts/sync-core.js",
     "check:core": "node scripts/check-core.js",
-    "test": "node --test --test-isolation=none \"test/**/*.test.js\"",
-    "test:core": "node --test --test-isolation=none \"test/core/**/*.test.js\"",
-    "test:integration": "node --test --test-isolation=none \"test/integration/**/*.test.js\"",
+    "test": "node scripts/run-tests.js",
+    "test:core": "node scripts/run-tests.js core",
+    "test:integration": "node scripts/run-tests.js integration",
     "check:syntax": "node scripts/check-syntax.js",
     "check": "npm run check:core && npm run check:syntax && npm test"
   },

@@ -42,7 +42,7 @@ async function reinput(ctx, payload) {
   await withRoomTx(db, roomId, async (tx, room) => {
     guard.assertRoom(room, [ROOM_STATUS.PLAYING]);
     const me = await txMember(tx, roomId, ctx.openid);
-    if (!me) throw err('ERR_NOT_MEMBER');
+    guard.assertActiveMember(me);
     let batch;
     try {
       batch = (await tx.collection('batches').doc(batchId).get()).data;
@@ -51,6 +51,7 @@ async function reinput(ctx, payload) {
       throw e;
     }
     if (!batch || batch.status !== BATCH_STATUS.COLLECTING) throw err('ERR_BATCH_NOT_COLLECTING');
+    if (batch.roomId !== roomId || room.activeBatchId !== batchId) throw err('ERR_BATCH_NOT_FOUND');
 
     for (const entry of batch.entries || []) {
       await tx.collection('records').doc(entry.recordId).update({

@@ -4,6 +4,21 @@
 const theme = require('./services/theme');
 const { resolveEnv, SYNC_MODE } = require('./config');
 
+/** 隐私接口首次调用前的最小授权处理（保存海报等） */
+function registerPrivacyHandler() {
+  if (!wx.onNeedPrivacyAuthorization) return;
+  wx.onNeedPrivacyAuthorization((resolve) => {
+    wx.showModal({
+      title: '隐私保护指引',
+      content: '保存海报到相册需要你同意《隐私保护指引》。',
+      confirmText: '同意',
+      cancelText: '拒绝',
+      success: (res) => resolve({ event: res.confirm ? 'agree' : 'disagree', buttonId: 'privacy-agree' }),
+      fail: () => resolve({ event: 'disagree', buttonId: 'privacy-agree' })
+    });
+  });
+}
+
 App({
   globalData: {
     theme: 'light',
@@ -25,6 +40,7 @@ App({
     wx.cloud.init(env ? { env, traceUser: true } : { traceUser: true });
     theme.init();
     this.globalData.theme = theme.get();
+    registerPrivacyHandler();
   },
 
   onShow() {

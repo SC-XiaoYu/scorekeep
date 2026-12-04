@@ -29,6 +29,17 @@ function compareDir(srcDir, targets, originPrefix, rewrite) {
       if (actual !== want) errors.push(`内容不一致 ${path.relative(process.cwd(), file)}（先跑 npm run sync:core）`);
     }
   }
+  // 目标目录里已删除/改名的旧副本也要发现（审查报告 P2）
+  for (const target of targets) {
+    if (!fs.existsSync(target)) continue;
+    for (const f of fs.readdirSync(target).filter((x) => x.endsWith('.js'))) {
+      if (files.indexOf(f) >= 0) continue;
+      const content = fs.readFileSync(path.join(target, f), 'utf8');
+      if (content.indexOf(BANNER + originPrefix + '/') === 0) {
+        errors.push(`多余副本 ${path.relative(process.cwd(), path.join(target, f))}`);
+      }
+    }
+  }
   return errors;
 }
 

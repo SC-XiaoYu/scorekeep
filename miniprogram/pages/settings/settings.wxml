@@ -43,7 +43,7 @@
         <view class="arrow">›</view>
       </button>
       <view class="email-row" bindtap="copyEmail">
-        <text class="tiny">客服不可用时，可复制反馈邮箱：{{email}}</text>
+        <text class="tiny">客服不可用时，可复制反馈地址：{{feedbackUrl}}</text>
       </view>
       <view class="divider-2"></view>
       <view class="list-row" bindtap="clearCache" hover-class="row-hover">

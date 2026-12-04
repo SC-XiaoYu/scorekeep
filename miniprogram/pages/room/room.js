@@ -212,8 +212,7 @@ Page({
       toast.show('本次对账账平，计分已生效');
     } else if (
       batch.status === 'cancelled' &&
-      batch.closeTrigger !== 'reinput' &&
-      batch.closeTrigger !== 'empty' &&
+      ['manual', 'timeout', 'all_responded'].indexOf(batch.closeTrigger) >= 0 &&
       !this._unbalancedShown[prev.id]
     ) {
       this._unbalancedShown[prev.id] = true;
@@ -221,10 +220,16 @@ Page({
       this.setData({
         unbalancedVisible: true,
         unbalancedText: `本次对账未平：应收 ${batch.creditTotal} / 应付 ${batch.debitTotal} / 差额 ${Math.abs(
-          batch.diff
+          Number(batch.diff) || 0
         )}；本批 ${n} 笔已撤销，可重新输入。`
       });
     }
+  },
+
+  /** 确认失败后复位去重键，使弹窗可在下次刷新自动重现（审查报告 P1-12） */
+  rearmModal(key) {
+    if (this._shown) this._shown[key] = '';
+    store.refresh();
   },
 
   nameOf(openid) {
@@ -709,6 +714,7 @@ Page({
       await store.refresh();
     } catch (e) {
       toast.error(e);
+      this.rearmModal('revoke');
     }
   },
 
@@ -732,6 +738,7 @@ Page({
       await store.refresh();
     } catch (e) {
       toast.error(e);
+      this.rearmModal('payer');
     }
   },
 
@@ -906,6 +913,7 @@ Page({
       await store.refresh();
     } catch (e) {
       toast.error(e);
+      this.rearmModal('settle');
     }
   },
 
@@ -962,6 +970,7 @@ Page({
       }
     } catch (e) {
       toast.error(e);
+      this.rearmModal('vote');
     }
   },
 
@@ -973,6 +982,7 @@ Page({
       await store.refresh();
     } catch (e) {
       toast.error(e);
+      this.rearmModal('renew');
     }
   },
 
@@ -1126,8 +1136,9 @@ Page({
 
   onShareAppMessage() {
     const room = this.data.room;
-    if (this.data.result && this.data.shareTokens) {
-      const token = this.data.shareAnonymous ? this.data.shareTokens.anonymous : this.data.shareTokens.named;
+    const tokens = this.data.shareTokens;
+    const token = tokens ? (this.data.shareAnonymous ? tokens.anonymous : tokens.named) : null;
+    if (this.data.result && token) {
       return { title: '小牌本 · 结算报表', path: `/pages/history/history?t=${token}` };
     }
     if (room) {

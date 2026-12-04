@@ -39,14 +39,33 @@ function writeWithBanner(file, source, origin) {
   fs.writeFileSync(file, banner + source, 'utf8');
 }
 
+function cleanupStale(target, sourceFiles, originPrefix) {
+  if (!fs.existsSync(target)) return;
+  for (const f of jsFiles(target)) {
+    if (sourceFiles.indexOf(f) >= 0) continue;
+    const full = path.join(target, f);
+    let head = '';
+    try {
+      head = fs.readFileSync(full, 'utf8').slice(0, 80);
+    } catch (e) {
+      continue;
+    }
+    if (head.indexOf('/* AUTO-GENERATED from ' + originPrefix + '/') === 0) {
+      fs.unlinkSync(full);
+    }
+  }
+}
+
 function main() {
   ensureDir(ROOT);
   let count = 0;
 
   // core
+  const coreFiles = jsFiles(CORE_SRC);
   for (const target of CORE_TARGETS) {
     ensureDir(target);
-    for (const f of jsFiles(CORE_SRC)) {
+    cleanupStale(target, coreFiles, 'packages/core/src');
+    for (const f of coreFiles) {
       const src = fs.readFileSync(path.join(CORE_SRC, f), 'utf8');
       writeWithBanner(path.join(target, f), src, `packages/core/src/${f}`);
       count += 1;
@@ -54,9 +73,11 @@ function main() {
   }
 
   // cloud-lib
+  const libFiles = jsFiles(LIB_SRC);
   for (const target of LIB_TARGETS) {
     ensureDir(target);
-    for (const f of jsFiles(LIB_SRC)) {
+    cleanupStale(target, libFiles, 'packages/cloud-lib');
+    for (const f of libFiles) {
       let src = fs.readFileSync(path.join(LIB_SRC, f), 'utf8');
       src = src.replace(/require\('\.\.\/core\/src\//g, "require('../core/");
       writeWithBanner(path.join(target, f), src, `packages/cloud-lib/${f}`);

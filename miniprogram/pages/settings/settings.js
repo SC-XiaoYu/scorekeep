@@ -6,14 +6,14 @@ const storage = require('../../utils/storage');
 const toast = require('../../utils/toast');
 const { APP_VERSION } = require('../../config');
 
-const FEEDBACK_EMAIL = 'feedback@xiaopaiben.example';
+const FEEDBACK_URL = 'https://github.com/SC-XiaoYu/scorekeep/issues';
 
 Page({
   data: {
     theme: 'light',
     mode: 'system',
     confirmEnabled: true,
-    email: FEEDBACK_EMAIL,
+    feedbackUrl: FEEDBACK_URL,
     version: APP_VERSION
   },
 
@@ -54,8 +54,8 @@ Page({
 
   copyEmail() {
     wx.setClipboardData({
-      data: FEEDBACK_EMAIL,
-      success: () => toast.show('反馈邮箱已复制')
+      data: FEEDBACK_URL,
+      success: () => toast.show('反馈地址已复制')
     });
   },
 

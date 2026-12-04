@@ -156,6 +156,10 @@ async function chargeRespond(ctx, payload) {
     if (!doc || doc.type !== RECORD_TYPE.CHARGE || doc.status !== RECORD_STATUS.PENDING_CONFIRM) {
       throw err('ERR_INVALID_PARAM', { reason: 'record_not_pending' });
     }
+    // 子资源必须属于当前房间，防止跨房改净分（审查报告 P0-1）
+    if (doc.roomId !== roomId) throw err('ERR_INVALID_PARAM', { reason: 'room_mismatch' });
+    const me = await txMember(tx, roomId, ctx.openid);
+    guard.assertActiveMember(me);
     if (doc.fromOpenid !== ctx.openid) throw err('ERR_NOT_MEMBER');
 
     if (accept) {
@@ -198,6 +202,9 @@ async function chargeCancel(ctx, payload) {
       throw e;
     }
     if (!doc || doc.status !== RECORD_STATUS.PENDING_CONFIRM) throw err('ERR_INVALID_PARAM');
+    if (doc.roomId !== roomId) throw err('ERR_INVALID_PARAM', { reason: 'room_mismatch' });
+    const me = await txMember(tx, roomId, ctx.openid);
+    guard.assertActiveMember(me);
     if (doc.creatorOpenid !== ctx.openid || doc.toOpenid !== ctx.openid) throw err('ERR_NOT_MEMBER');
     await tx.collection('records').doc(recordId).update({
       data: { status: RECORD_STATUS.CANCELLED, cancelReason: CANCEL_REASON.USER_CANCEL }
@@ -340,6 +347,8 @@ async function unspecifiedWithdraw(ctx, payload) {
   let out = { closed: false };
   await withRoomTx(db, roomId, async (tx, room) => {
     guard.assertRoom(room, [ROOM_STATUS.PLAYING]);
+    const me = await txMember(tx, roomId, ctx.openid);
+    guard.assertActiveMember(me);
     const id = batchId || room.activeBatchId;
     if (!id) throw err('ERR_BATCH_NOT_FOUND');
     let batch;
@@ -350,6 +359,7 @@ async function unspecifiedWithdraw(ctx, payload) {
       throw e;
     }
     if (!batch || batch.status !== BATCH_STATUS.COLLECTING) throw err('ERR_BATCH_NOT_COLLECTING');
+    if (batch.roomId !== roomId || room.activeBatchId !== id) throw err('ERR_BATCH_NOT_FOUND');
     const mine = (batch.entries || []).find((e) => e.openid === ctx.openid);
     if (!mine) throw err('ERR_BATCH_NOT_FOUND');
 
@@ -399,6 +409,8 @@ async function noWin(ctx, payload) {
   let out = { closed: false };
   await withRoomTx(db, roomId, async (tx, room) => {
     guard.assertRoom(room, [ROOM_STATUS.PLAYING]);
+    const me = await txMember(tx, roomId, ctx.openid);
+    guard.assertActiveMember(me);
     const id = batchId || room.activeBatchId;
     if (!id) throw err('ERR_BATCH_NOT_FOUND');
     let batch;
@@ -409,6 +421,7 @@ async function noWin(ctx, payload) {
       throw e;
     }
     if (!batch || batch.status !== BATCH_STATUS.COLLECTING) throw err('ERR_BATCH_NOT_COLLECTING');
+    if (batch.roomId !== roomId || room.activeBatchId !== id) throw err('ERR_BATCH_NOT_FOUND');
 
     const mine = (batch.entries || []).find((e) => e.openid === ctx.openid);
     const entries = (batch.entries || []).filter((e) => e.openid !== ctx.openid);
@@ -467,7 +480,7 @@ async function recordList(ctx, payload) {
   // 本人参与的对账批次（整批可见，D-11 / 14.3-3）
   let myBatchIds = [];
   if (onlyMine) {
-    const batches = await fetchAll(() => db.collection('batches').where({ roomId }), { pageSize: 50, maxPages: 2 });
+    const batches = await fetchAll(() => db.collection('batches').where({ roomId }), { pageSize: 50, maxPages: 20 });
     myBatchIds = batches
       .filter(
         (b) =>
@@ -483,7 +496,7 @@ async function recordList(ctx, payload) {
         .collection('records')
         .where(beforeSeq ? { roomId, seq: db.command.lt(beforeSeq) } : { roomId })
         .orderBy('seq', 'desc'),
-    { pageSize: 100, maxPages: 6 }
+    { pageSize: 100, maxPages: 50 }
   );
 
   const filtered = onlyMine

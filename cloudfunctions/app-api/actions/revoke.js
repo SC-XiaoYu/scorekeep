@@ -140,6 +140,10 @@ async function revokeRespond(ctx, payload) {
       throw err('ERR_INVALID_PARAM');
     }
     if (!req || req.status !== 'pending') throw err('ERR_INVALID_PARAM', { reason: 'revoke_not_pending' });
+    // 请求必须属于当前房间，防止跨房清空本房 pending（审查报告 P0-3）
+    if (req.roomId !== roomId) throw err('ERR_INVALID_PARAM', { reason: 'room_mismatch' });
+    const me = await txMember(tx, roomId, ctx.openid);
+    guard.assertActiveMember(me);
     if ((req.requiredOpenids || []).indexOf(ctx.openid) === -1) throw err('ERR_NOT_MEMBER');
     if ((req.approvedOpenids || []).indexOf(ctx.openid) >= 0) return;
 

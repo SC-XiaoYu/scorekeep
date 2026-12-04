@@ -66,11 +66,13 @@ const ENV_MAP = {
 | `dissolves` | `status` + `deadlineAt` | 否 |
 | `history_snapshots` | `roomId` | 否 |
 | `history_snapshots` | `expireAt` | 否 |
-| `daily_summaries` | `openid` + `date` | **是** |
+| `daily_summaries` | `openid` + `date` + `roomId` | **是** |
 | `daily_summaries` | `openid` + `settledAt`（降序） | 否 |
 | `op_logs` | `openid` + `createdAt` | 否 |
 | `op_logs` | `createdAt` | 否 |
 | `jobs` | `expireAt` | 否 |
+
+> 若已按旧版 `openid + date` 建过唯一索引，请删除并重建为 `openid + date + roomId`，否则同一天第二个房间结算会写入失败（审查报告 P0-5）。
 
 ## 4. 安全规则
 
@@ -105,7 +107,7 @@ const ENV_MAP = {
 ## 5. 云函数
 
 1. 分别上传并部署 `app-api`、`job-timer`（云端安装依赖 `wx-server-sdk`）。
-2. 为 `app-api` 配置环境变量 `SHARE_SECRET`（32 字节随机串，用于结算分享 token 的 HMAC 签名）。正式环境必须配置。
+2. 为 `app-api` 配置环境变量 `SHARE_SECRET`（≥16 字符，建议 32 字节随机串，用于结算分享 token 的 HMAC 签名）。正式环境必须配置；**未配置时分享 token 不下发/不校验，分享报表功能自动关闭**（不会回退到固定默认密钥）。
 3. `job-timer/config.json` 已声明每分钟触发器，上传后在控制台确认已启用。
 4. 可选权限：
    - 昵称内容安全调用 `security.msgSecCheck`，未开通时自动降级为本地词表。
@@ -121,7 +123,7 @@ const ENV_MAP = {
 ## 7. 初始化验证
 
 - [ ] 14 个集合已创建
-- [ ] 索引全部创建（尤其 `records.roomId+seq`、`daily_summaries.openid+date`）
+- [ ] 索引全部创建（尤其 `records.roomId+seq`、`daily_summaries.openid+date+roomId`）
 - [ ] 4 个 watch 集合「成员可读、禁止写」，其余全禁
 - [ ] 两个云函数部署成功，`SHARE_SECRET` 已配置
 - [ ] `job-timer` 每分钟触发器生效

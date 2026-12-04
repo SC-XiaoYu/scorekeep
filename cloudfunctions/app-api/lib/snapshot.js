@@ -11,6 +11,9 @@ const { now: clockNow, shanghaiDate } = require('../core/time');
 const { err } = require('./errors');
 const { withRoomTx, getDoc, fetchAll, memberId } = require('./db');
 const { emptyPending } = require('./pending');
+const guard = require('./guard');
+const { sumScores } = require('../core/score');
+const { assertNoPendingRecords } = require('./invariants');
 
 const { ROOM_STATUS, RECORD_STATUS, SETTLE_MODE } = C;
 
@@ -58,6 +61,7 @@ function compactRecords(records) {
     from: r.fromOpenid || null,
     to: r.toOpenid || null,
     direction: r.direction || null,
+    creator: r.creatorOpenid || null,
     batchId: r.batchId || null,
     seq: r.seq,
     at: r.createdAt || null
@@ -91,15 +95,28 @@ async function completeSettlement(db, roomId, settlementId) {
   const price = mode === SETTLE_MODE.MONEY ? settlement.unitPriceCents : null;
 
   // ① 加锁：固化结算参数，阻止新写入（房间仍显示「结算中」）
-  await withRoomTx(db, roomId, async (tx) => {
+  let alreadyPassed = false;
+  await withRoomTx(db, roomId, async (tx, room) => {
     const snap = await tx.collection('settlements').doc(settlementId).get();
     const st = snap.data;
-    if (st.status === 'pending' || st.status === 'snapshotting') {
-      await tx.collection('settlements').doc(settlementId).update({
-        data: { status: 'snapshotting', snapshotAt: clockNow() }
-      });
+    if (!st || st.roomId !== roomId) throw err('ERR_STATE_DRIFT', { reason: 'settlement_room_mismatch' });
+    if (st.status === 'passed') {
+      alreadyPassed = true;
+      return;
     }
+    // 过期/被拒/已撤销的结算不允许再被定稿（审查报告 P0-4）
+    if (st.status !== 'pending' && st.status !== 'snapshotting') {
+      throw err('ERR_STATE_DRIFT', { reason: 'settlement_not_settleable', status: st.status });
+    }
+    if (room.status !== ROOM_STATUS.SETTLING) throw err('ERR_ROOM_LOCKED');
+    await tx.collection('settlements').doc(settlementId).update({
+      data: { status: 'snapshotting', snapshotAt: clockNow() }
+    });
   });
+  if (alreadyPassed) {
+    const passed = await getDoc(db, 'settlements', settlementId);
+    return passed ? passed.result : null;
+  }
 
   // ② 写快照 + 每日汇总（可分块，幂等）
   const members = await (async () => {
@@ -162,8 +179,29 @@ async function completeSettlement(db, roomId, settlementId) {
     )
   );
 
-  // ③ 定稿
-  await withRoomTx(db, roomId, async (tx) => {
+  // 定稿前不变量：Σ净分=0、无 pending 记录、换算应收=应付（I-1/I-4/I-6）
+  const scoreSum = sumScores(members);
+  if (scoreSum !== 0) throw err('ERR_INVARIANT_BROKEN', { sum: scoreSum, stage: 'settle_before_finalize' });
+  await assertNoPendingRecords(db, roomId, 'settle_before_finalize');
+  if (mode === SETTLE_MODE.MONEY && result.totals.creditCents !== result.totals.debitCents) {
+    throw err('ERR_INVARIANT_BROKEN', { reason: 'amount_totals', stage: 'settle_before_finalize' });
+  }
+
+  // ③ 定稿（状态守卫：只允许 snapshotting → passed）
+  await withRoomTx(db, roomId, async (tx, room) => {
+    const snap = await tx.collection('settlements').doc(settlementId).get();
+    const st = snap.data;
+    if (!st || st.roomId !== roomId) throw err('ERR_STATE_DRIFT', { reason: 'settlement_room_mismatch' });
+    if (st.status === 'passed') return;
+    if (st.status !== 'snapshotting') {
+      throw err('ERR_STATE_DRIFT', { reason: 'settlement_not_snapshotting', status: st.status });
+    }
+    if (room.status !== ROOM_STATUS.SETTLING) throw err('ERR_ROOM_LOCKED');
+    guard.assertPendingConsistent(room);
+    const p = room.pending || {};
+    if (room.activeBatchId || (p.charge && p.charge.count > 0) || p.revoke) {
+      throw err('ERR_STATE_DRIFT', { reason: 'pending_before_settle' });
+    }
     await tx.collection('settlements').doc(settlementId).update({
       data: { status: 'passed', resolvedAt: clockNow(), result }
     });
@@ -183,8 +221,17 @@ async function completeSettlement(db, roomId, settlementId) {
 }
 
 // ── 分享 token（HMAC-SHA256；不落库，随快照 7 天失效）
+let shareSecretWarned = false;
 function shareSecret() {
-  return process.env.SHARE_SECRET || 'xiaopaiben-dev-secret-please-set-env';
+  const secret = process.env.SHARE_SECRET;
+  if (!secret || secret.length < 16) {
+    if (!shareSecretWarned) {
+      console.warn('[share] SHARE_SECRET 未配置或过短（至少 16 字符），分享 token 将不下发/不通过');
+      shareSecretWarned = true;
+    }
+    return null;
+  }
+  return secret;
 }
 
 function b64url(buf) {
@@ -196,17 +243,21 @@ function b64url(buf) {
 }
 
 function signShareToken(settlementId, anonymous) {
+  const secret = shareSecret();
+  if (!secret) return null;
   const payload = b64url(JSON.stringify({ v: 1, sid: settlementId, anonymous: !!anonymous }));
-  const sig = b64url(crypto.createHmac('sha256', shareSecret()).update(payload).digest());
+  const sig = b64url(crypto.createHmac('sha256', secret).update(payload).digest());
   return `${payload}.${sig}`;
 }
 
 /** 验签；失败返回 null（统一 ERR_SHARE_INVALID，不泄露原因） */
 function verifyShareToken(token) {
   if (typeof token !== 'string' || token.indexOf('.') === -1) return null;
+  const secret = shareSecret();
+  if (!secret) return null;
   const [payload, sig] = token.split('.');
   if (!payload || !sig) return null;
-  const expect = b64url(crypto.createHmac('sha256', shareSecret()).update(payload).digest());
+  const expect = b64url(crypto.createHmac('sha256', secret).update(payload).digest());
   const a = Buffer.from(sig);
   const b = Buffer.from(expect);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;

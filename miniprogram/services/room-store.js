@@ -174,8 +174,8 @@ function decorate() {
       if (p.settlement) st.pendingText.push('结算待确认');
     }
   }
-  st.pendingCharge = null;
-  if (st.room && st.room.status === 'playing') {
+  st.pendingCharge = st.room && st.room.status === 'playing' ? st.pendingCharge : null;
+  if (!st.pendingCharge && st.room && st.room.status === 'playing') {
     st.pendingCharge =
       st.records.find(
         (r) => r.type === 'charge' && r.status === 'pending_confirm' && r.fromOpenid === meOpenid
@@ -210,6 +210,7 @@ function applySnapshot(data) {
   st.permissions = data.permissions || {};
   st.onlineCount = data.onlineCount || 0;
   st.recordCount = data.recordCount || 0;
+  st.pendingCharge = data.pendingCharge || null;
   decorate();
 }
 
@@ -238,8 +239,28 @@ async function refresh() {
   }
 }
 
+function stopSync() {
+  if (watcher) {
+    try {
+      watcher.close();
+    } catch (e) {
+      // ignore
+    }
+    watcher = null;
+  }
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+  if (refreshTimer) {
+    clearTimeout(refreshTimer);
+    refreshTimer = null;
+  }
+}
+
 function startWatch() {
   if (disposed || !roomId) return;
+  stopSync();
   const cursor = (st.records || []).reduce((m, r) => Math.max(m, r.seq || 0), 0);
   watcher = watchRoom(roomId, cursor, {
     onRoom: (doc) => {
@@ -294,15 +315,19 @@ function reconnectWatch() {
 }
 
 function startPoll() {
-  if (pollTimer || disposed) return;
+  if (disposed) return;
+  if (pollTimer) return;
+  stopSync();
   st.conn = 'polling';
   emit();
   pollTimer = setInterval(() => refresh(), SYNC_POLL_MS);
 }
 
 async function init(id) {
+  stopSync();
   roomId = id;
   disposed = false;
+  reconnectAttempts = 0;
   st.phase = 'loading';
   st.room = null;
   st.error = null;
@@ -315,18 +340,7 @@ async function init(id) {
 
 function destroy() {
   disposed = true;
-  if (watcher) {
-    try {
-      watcher.close();
-    } catch (e) {
-      // ignore
-    }
-    watcher = null;
-  }
-  if (pollTimer) clearInterval(pollTimer);
-  if (refreshTimer) clearTimeout(refreshTimer);
-  pollTimer = null;
-  refreshTimer = null;
+  stopSync();
   roomId = null;
   listeners = [];
 }

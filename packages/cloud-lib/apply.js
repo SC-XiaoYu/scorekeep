@@ -8,6 +8,7 @@ const { now: clockNow } = require('../core/src/time');
 const { err } = require('./errors');
 const { getDoc, withRoomTx, memberId } = require('./db');
 const { deltaByOpenid } = require('../core/src/matching');
+const { assertScoresZero } = require('./invariants');
 
 const APPLY_CHUNK = C.APPLY_CHUNK;
 const MAX_LOOPS = 500;
@@ -64,7 +65,8 @@ async function applyBatchResult(db, batchId) {
       continue;
     }
 
-    // (c) 收尾：批次定稿 + 清 activeBatchId + 摘要同步
+    // (c) 收尾：批次定稿；只清理「本批」的 activeBatchId / pending.batch，避免摘掉新批次（审查报告 P0-4）
+    await assertScoresZero(db, batch.roomId, 'batch_before_finalize');
     await withRoomTx(db, batch.roomId, async (tx, room) => {
       await tx.collection('batches').doc(batchId).update({
         data: {
@@ -72,10 +74,15 @@ async function applyBatchResult(db, batchId) {
           appliedAt: clockNow()
         }
       });
-      const pending = Object.assign({}, room.pending || {}, { batch: null });
-      await tx.collection('rooms').doc(batch.roomId).update({
-        data: { activeBatchId: null, pending }
-      });
+      const pendingBatchId = room.pending && room.pending.batch ? room.pending.batch.batchId : null;
+      const patch = {};
+      if (room.activeBatchId === batchId) patch.activeBatchId = null;
+      if (pendingBatchId === batchId) {
+        patch.pending = Object.assign({}, room.pending || {}, { batch: null });
+      }
+      if (Object.keys(patch).length) {
+        await tx.collection('rooms').doc(batch.roomId).update({ data: patch });
+      }
     });
     return true;
   }
@@ -128,16 +135,20 @@ async function applyRevokeResult(db, revokeId) {
       continue;
     }
 
+    await assertScoresZero(db, req.roomId, 'revoke_before_finalize');
     await withRoomTx(db, req.roomId, async (tx, room) => {
       await tx.collection('revoke_requests').doc(revokeId).update({
         data: { status: 'passed', appliedAt: clockNow(), resolvedAt: req.resolvedAt || clockNow() }
       });
-      const pending = Object.assign({}, room.pending || {}, { revoke: null });
-      const clear =
-        room.activeRevokeId === revokeId
-          ? { activeRevokeId: null, pending }
-          : { pending };
-      await tx.collection('rooms').doc(req.roomId).update({ data: clear });
+      const pendingRevokeId = room.pending && room.pending.revoke ? room.pending.revoke.requestId : null;
+      const patch = {};
+      if (room.activeRevokeId === revokeId) patch.activeRevokeId = null;
+      if (pendingRevokeId === revokeId) {
+        patch.pending = Object.assign({}, room.pending || {}, { revoke: null });
+      }
+      if (Object.keys(patch).length) {
+        await tx.collection('rooms').doc(req.roomId).update({ data: patch });
+      }
     });
     return true;
   }

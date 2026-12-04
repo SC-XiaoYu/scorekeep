@@ -31,6 +31,7 @@ function publicRoom(room, labels) {
     settleMode: room.settleMode,
     unitPriceCents: room.unitPriceCents,
     status: room.status,
+    activeBatchId: room.activeBatchId || null,
     ownerOpenid: room.ownerOpenid,
     memberCount: room.memberCount,
     createdAt: room.createdAt,
@@ -71,26 +72,36 @@ function publicMember(m, meOpenid, onlineSet) {
 async function buildRoomView(db, room, openid, opts) {
   const o = opts || {};
   const now = time.now();
-  const [membersRes, presenceRes, recordsRes, batchesRes, countRes] = await Promise.all([
+  const displayLimit = o.recordLimit || 50;
+  // 权限/最近计分单元需要足够窗口（与撤回资格一致，避免按钮假阴性，审查报告 P1-13）
+  const permissionWindow = Math.max(displayLimit, 200);
+  const [membersRes, presenceRes, recordsRes, batchesRes, countRes, chargeRes] = await Promise.all([
     db.collection('room_members').where({ roomId: room._id }).limit(100).get(),
     db.collection('room_presence').where({ roomId: room._id }).limit(100).get(),
     db
       .collection('records')
       .where({ roomId: room._id })
       .orderBy('seq', 'desc')
-      .limit(o.recordLimit || 50)
+      .limit(permissionWindow)
       .get(),
     db.collection('batches').where({ roomId: room._id }).limit(20).get(),
-    db.collection('records').where({ roomId: room._id }).count()
+    db.collection('records').where({ roomId: room._id }).count(),
+    db
+      .collection('records')
+      .where({ roomId: room._id, status: RECORD_STATUS.PENDING_CONFIRM })
+      .limit(20)
+      .get()
   ]);
 
   const members = (membersRes && membersRes.data) || [];
   const presence = (presenceRes && presenceRes.data) || [];
   const records = (recordsRes && recordsRes.data) || [];
   const batches = (batchesRes && batchesRes.data) || [];
+  const pendingCharges = (chargeRes && chargeRes.data) || [];
   const onlineSet = new Set(presence.filter((p) => isOnline(p, now)).map((p) => p.openid));
   const me = members.find((m) => m.openid === openid) || null;
   const unit = revokeCore.latestUnit(records, batches);
+  const pendingCharge = pendingCharges.find((r) => r.fromOpenid === openid) || null;
 
   const labels = label.roomLabels(room, { hasActiveBatch: !!room.activeBatchId, now }).map((l) => l.text);
   const permissions = computePermissions({ room, me, members, presence, now, records, batches });
@@ -117,7 +128,7 @@ async function buildRoomView(db, room, openid, opts) {
         }
       : null,
     members: sorted,
-    records,
+    records: records.slice(0, displayLimit),
     recordCount: (countRes && countRes.total) || 0,
     batches: batches.map((b) => ({
       batchId: b._id,
@@ -126,11 +137,13 @@ async function buildRoomView(db, room, openid, opts) {
       closeTrigger: b.closeTrigger || null,
       creditTotal: b.creditTotal || 0,
       debitTotal: b.debitTotal || 0,
+      diff: b.diff || 0,
       entries: b.entries || [],
       matchings: b.matchings || [],
       noWinOpenids: b.noWinOpenids || []
     })),
-    recordsHasMore: records.length >= (o.recordLimit || 50),
+    recordsHasMore: ((countRes && countRes.total) || 0) > displayLimit,
+    pendingCharge,
     activeBatch,
     latestUnit: unit
       ? { type: unit.type, recordIds: unit.recordIds, batchId: unit.batchId, unitSeq: unit.unitSeq }
