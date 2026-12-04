@@ -45,6 +45,7 @@ const ENV_MAP = {
 | `rooms` | `code` + `isDeleted` | 否 |
 | `rooms` | `isDeleted` + `status` + `expiresAt` | 否 |
 | `rooms` | `isDeleted` + `status` + `forceDeleteAt` | 否 |
+| `rooms` | `isDeleted` + `status` + `activeCount` | 否 |
 | `room_members` | `roomId` + `openid` | **是** |
 | `room_members` | `roomId` + `state` | 否 |
 | `room_members` | `openid` + `state` | 否 |

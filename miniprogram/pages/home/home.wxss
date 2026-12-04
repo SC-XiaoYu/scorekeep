@@ -26,7 +26,7 @@
 }
 
 .user-row {
-  margin-top: 72rpx;
+  margin-top: 36rpx;
   display: flex;
   align-items: center;
   gap: 16rpx;

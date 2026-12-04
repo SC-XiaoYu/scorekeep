@@ -190,3 +190,39 @@ test('非房主最后离开也会解散房间', async () => {
   assert.strictEqual(last.dissolved, true);
   assert.strictEqual((await h.room(room.roomId)).disbandReason, 'all_left');
 });
+test('已结算房最后一人退出不删除房间', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.act('B', 'room.join', { code: room.code });
+  await h.act('A', 'record.pay', { roomId: room.roomId, toOpenid: 'B', amount: 10 });
+  const st = await h.act('A', 'settle.request', { roomId: room.roomId });
+  await h.act('B', 'settle.respond', { roomId: room.roomId, settlementId: st.settlementId, accept: true });
+
+  const first = await h.act('A', 'room.exit', { roomId: room.roomId });
+  assert.strictEqual(first.dissolved, false);
+  const last = await h.act('B', 'room.exit', { roomId: room.roomId });
+  assert.strictEqual(last.dissolved, false);
+  const roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.status, 'settled');
+  assert.strictEqual(roomDoc.isDeleted, false);
+  assert.strictEqual((await h.act('A', 'history.detail', { roomId: room.roomId })).available, true);
+});
+
+test('结算中最后一人退出：先拒绝结算，再 all_left', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.act('B', 'room.join', { code: room.code });
+  const st = await h.act('A', 'settle.request', { roomId: room.roomId });
+  const first = await h.act('A', 'room.exit', { roomId: room.roomId });
+  assert.strictEqual(first.dissolved, false);
+  let roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.status, 'playing');
+  const settlement = (await h.db.collection('settlements').doc(st.settlementId).get()).data;
+  assert.strictEqual(settlement.status, 'rejected');
+
+  const last = await h.act('B', 'room.exit', { roomId: room.roomId });
+  assert.strictEqual(last.dissolved, true);
+  roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.isDeleted, true);
+  assert.strictEqual(roomDoc.disbandReason, 'all_left');
+});

@@ -15,12 +15,12 @@ const {
   isDocNotFound,
   newId
 } = require('../lib/db');
-const { allocCode } = require('../lib/code');
+const { allocCode, releaseCode } = require('../lib/code');
 const { touchPresence, onlineOpenids, onlineCount } = require('../lib/presence');
 const { emptyPending } = require('../lib/pending');
 const guard = require('../lib/guard');
 const { buildRoomView } = require('../lib/view');
-const { closeRoom } = require('../lib/lifecycle');
+const { closeRoom, purgeRoomData } = require('../lib/lifecycle');
 const { autoReconcileIfReady } = require('../lib/reconcile');
 
 const { ROOM_STATUS, MEMBER_STATE, RECORD_STATUS, BATCH_STATUS, CANCEL_REASON, DISBAND_REASON, SETTLE_MODE } = C;
@@ -257,7 +257,7 @@ async function exitRoom(ctx, payload) {
   const roomId = payload && payload.roomId;
   if (!roomId) throw err('ERR_INVALID_PARAM');
 
-  await withRoomTx(db, roomId, async (tx, room) => {
+  const exitResult = await withRoomTx(db, roomId, async (tx, room) => {
     const me = await txMember(tx, roomId, ctx.openid);
     if (!me) throw err('ERR_NOT_MEMBER');
     if (me.state !== MEMBER_STATE.ACTIVE) return;
@@ -366,17 +366,31 @@ async function exitRoom(ctx, payload) {
       roomPatch.settleExpiresAt = null;
       roomPatch.forceDeleteAt = null;
     }
+    let dissolved = false;
+    if ((room.status === ROOM_STATUS.PLAYING || room.status === ROOM_STATUS.SETTLING) && roomPatch.activeCount === 0) {
+      dissolved = true;
+      Object.assign(roomPatch, {
+        status: ROOM_STATUS.CLOSED,
+        isDeleted: true,
+        disbandedAt: now,
+        disbandReason: DISBAND_REASON.ALL_LEFT,
+        deletedAt: now + C.TOMBSTONE_MS,
+        activeBatchId: null,
+        activeRevokeId: null,
+        activeSettlementId: null,
+        activeDissolveId: null,
+        pending: emptyPending(),
+        activeCount: 0
+      });
+    }
     await tx.collection('rooms').doc(roomId).update({ data: roomPatch });
+    return { dissolved, code: room.code };
   });
 
-  // 最后一名 active 玩家退出 → 房间自动解散，避免留下空房（用户口径 2026-12-05）
-  const fresh = await getDoc(db, 'rooms', roomId);
-  if (fresh && !fresh.isDeleted && fresh.status === ROOM_STATUS.PLAYING) {
-    const activeMembers = (await listMembers(db, roomId)).filter((m) => m.state === MEMBER_STATE.ACTIVE);
-    if (activeMembers.length === 0) {
-      await closeRoom(db, fresh, DISBAND_REASON.ALL_LEFT, now);
-      return { data: { ok: true, dissolved: true }, rev: null };
-    }
+  if (exitResult && exitResult.dissolved) {
+    await releaseCode(db, exitResult.code, now);
+    await purgeRoomData(db, roomId);
+    return { data: { ok: true, dissolved: true }, rev: null };
   }
 
   await touchPresence(db, roomId, ctx.openid, 'other', now);

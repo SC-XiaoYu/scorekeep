@@ -9,7 +9,7 @@ const { closeRoom, purgeRoomData } = require('../lib/lifecycle');
 async function run(ctx) {
   const db = ctx.db;
   const now = ctx.now();
-  const out = { J6: 0, J7: 0, J8: 0, J9: 0, J10: 0, J13: 0 };
+  const out = { J6: 0, J7: 0, J8: 0, J9: 0, J10: 0, J13: 0, J18: 0 };
 
   // J-6 结算 72h 强制删除（playing / settling 且 forceDeleteAt 到点）
   const force = await db
@@ -104,6 +104,30 @@ async function run(ctx) {
     }
   }
 
+  // J-18 空房兜底：退出异常未关闭的房间，补做 all_left
+  const empty = await db
+    .collection('rooms')
+    .where({
+      isDeleted: false,
+      status: C.ROOM_STATUS.PLAYING,
+      activeCount: 0
+    })
+    .limit(20)
+    .get();
+  for (const room of (empty && empty.data) || []) {
+    try {
+      const active = await db
+        .collection('room_members')
+        .where({ roomId: room._id, state: C.MEMBER_STATE.ACTIVE })
+        .limit(1)
+        .get();
+      if (active && active.data && active.data.length) continue;
+      await closeRoom(db, room, C.DISBAND_REASON.ALL_LEFT, now);
+      out.J18 += 1;
+    } catch (e) {
+      console.error('[J-18] failed', room._id, e && e.message);
+    }
+  }
   // J-13 tombstone 物理删除（30 天后）
   const tombs = await db
     .collection('rooms')

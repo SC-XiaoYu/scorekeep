@@ -62,7 +62,7 @@ scorekeep/
 npm run sync:core        # 同步 packages/core 与 cloud-lib 到小程序/云函数
 npm run check:core       # 校验双端副本与源一致
 npm run check:syntax     # JS/JSON/WXML/WXSS 语法 + 页面/组件路径检查（零依赖）
-npm test                 # 105 个测试：core 单测 + 云函数集成测试 + 安全/事件回归 + 小程序静态冒烟
+npm test                 # 110 个测试：core 单测 + 云函数集成测试 + 安全/事件回归 + 小程序静态冒烟
 npm run check            # 以上全部
 ```
 

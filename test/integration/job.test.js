@@ -213,3 +213,15 @@ test('J-2 对账应用续跑：阶段 1 已落结果但未应用时继续推进'
   assert.strictEqual(await h.sum(room.roomId), 0);
   assert.strictEqual((await h.room(room.roomId)).activeBatchId, null);
 });
+test('J-18 空房兜底：activeCount=0 且无 active 成员时补做 all_left', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.db.collection('rooms').doc(room.roomId).update({ data: { activeCount: 0 } });
+  await h.db.collection('room_members').doc(`${room.roomId}_A`).update({ data: { state: 'left' } });
+
+  const out = await lifecycleTask.run(ctxOf(h));
+  assert.strictEqual(out.J18, 1);
+  const roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.isDeleted, true);
+  assert.strictEqual(roomDoc.disbandReason, 'all_left');
+});
