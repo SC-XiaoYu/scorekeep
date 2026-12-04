@@ -6,36 +6,8 @@
   box-sizing: border-box;
 }
 
-.home-head {
-  padding-top: 48rpx;
-}
-
-.user {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-  max-width: 100%;
-}
-
-.user .avatar {
-  width: 72rpx;
-  height: 72rpx;
-  font-size: 28rpx;
-}
-
-.nick {
-  font-size: 27rpx;
-  font-weight: 500;
-  color: var(--ink);
-  max-width: 300rpx;
-}
-
-.user-hover {
-  opacity: 0.8;
-}
-
 .brand-block {
-  margin-top: 72rpx;
+  padding-top: 56rpx;
 }
 
 .brand-title {
@@ -53,6 +25,37 @@
   letter-spacing: 2rpx;
 }
 
+.user-row {
+  margin-top: 72rpx;
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  max-width: 100%;
+}
+
+.user-row .avatar {
+  width: 72rpx;
+  height: 72rpx;
+  font-size: 28rpx;
+}
+
+.nick {
+  font-size: 27rpx;
+  font-weight: 500;
+  color: var(--ink);
+  max-width: 300rpx;
+}
+
+.user-arrow {
+  font-size: 32rpx;
+  line-height: 1;
+  color: var(--ink-3);
+}
+
+.user-hover {
+  opacity: 0.8;
+}
+
 .home-body {
   flex: 1;
   display: flex;
@@ -62,7 +65,7 @@
 
 /* 主按钮：80 高 / 20 圆角 / 整行宽（V6 §5.3） */
 .create-card {
-  margin-top: 56rpx;
+  margin-top: 48rpx;
   height: 160rpx;
   border-radius: 40rpx;
   background: var(--brand);
@@ -162,6 +165,9 @@
 }
 
 .join-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 174rpx;
   width: 174rpx;
   height: 92rpx;

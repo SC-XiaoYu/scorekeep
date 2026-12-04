@@ -1,17 +1,16 @@
 <view class="page theme-{{theme}} home-page" style="padding-top: {{statusBarHeight}}px;">
-  <view class="home-head">
-    <view class="user" bindtap="goMe" hover-class="user-hover">
-      <view class="avatar" style="background:{{avatarColor}};">
-        <image wx:if="{{user.avatarFileID}}" class="avatar-img" src="{{user.avatarFileID}}" mode="aspectFill"></image>
-        <text wx:else>{{avatarText}}</text>
-      </view>
-      <text class="nick ellipsis">{{displayNick || '微信用户'}}</text>
-    </view>
-  </view>
-
   <view class="brand-block">
     <view class="brand-title">小牌本</view>
     <view class="brand-sub">简约打牌记账</view>
+  </view>
+
+  <view class="user-row" bindtap="goMe" hover-class="user-hover">
+    <view class="avatar" style="background:{{avatarColor}};">
+      <image wx:if="{{user.avatarFileID}}" class="avatar-img" src="{{user.avatarFileID}}" mode="aspectFill"></image>
+      <text wx:else>{{avatarText}}</text>
+    </view>
+    <text class="nick ellipsis">{{displayNick || '微信用户'}}</text>
+    <text class="user-arrow">›</text>
   </view>
 
   <view class="home-body">
@@ -38,14 +37,16 @@
           bindfocus="onCodeFocus"
           bindblur="onCodeBlur"
         />
-        <button class="join-btn {{canJoin ? 'join-btn-on' : ''}}" disabled="{{!canJoin || joining}}" loading="{{joining}}" bindtap="join">加入房间</button>
+        <view class="join-btn {{canJoin ? 'join-btn-on' : ''}}" bindtap="join">
+          <text>{{joining ? '加入中…' : '加入房间'}}</text>
+        </view>
       </view>
     </view>
 
-    <button class="scan-btn" hover-class="scan-hover" bindtap="scan">
+    <view class="scan-btn" hover-class="scan-hover" bindtap="scan">
       <view class="scan-icon"></view>
       <text>扫码加入房间</text>
-    </button>
+    </view>
 
     <view class="home-foot">
       <text class="home-valid">房间默认 24 小时有效，到期可续期一次</text>
