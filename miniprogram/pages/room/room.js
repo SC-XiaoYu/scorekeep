@@ -157,6 +157,9 @@ Page({
     this._members = st.members || [];
     this._meOpenid = st.me ? st.me.openid : '';
     const activeBatch = st.activeBatch;
+    if (activeBatch && activeBatch.status !== 'collecting' && this.data.recordConfirmVisible) {
+      this.closeRecordConfirm();
+    }
     const data = {
       phase: st.phase,
       conn: st.conn,
@@ -207,6 +210,9 @@ Page({
   handleBatchOutcome(st) {
     if (this.data.recordConfirmVisible && (!st.activeBatch || st.activeBatch.status !== 'collecting')) {
       this.closeRecordConfirm();
+    }
+    if (this.data.recordVisible && this.data.recordMode === 'unspecified' && (!st.activeBatch || st.activeBatch.status !== 'collecting')) {
+      this.hideRecord();
     }
     const prev = this._prevBatch;
     this._prevBatch = st.activeBatch ? { id: st.activeBatch.batchId, status: st.activeBatch.status } : null;
@@ -332,6 +338,10 @@ Page({
     const now = Date.now() + offset;
     const patch = {};
     const batch = this.data.activeBatch;
+    if (batch && batch.status !== 'collecting') {
+      if (this.data.recordConfirmVisible) this.closeRecordConfirm();
+      if (this.data.recordVisible && this.data.recordMode === 'unspecified') this.hideRecord();
+    }
     if (batch && batch.deadlineAt) {
       const remain = time.remainMs(batch.deadlineAt, offset, Date.now());
       patch.batchRemainsText = time.countdownText(remain);
@@ -339,6 +349,7 @@ Page({
       if (remain <= 0 && batch.status === 'collecting' && !this._timeoutFired[batch.batchId]) {
         this._timeoutFired[batch.batchId] = true;
         this.closeRecordConfirm();
+        if (this.data.recordVisible && this.data.recordMode === 'unspecified') this.hideRecord();
         api
           .call('batch.reconcile', { roomId: this.data.roomId, batchId: batch.batchId, trigger: 'timeout' })
           .catch(() => {});
