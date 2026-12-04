@@ -10,3 +10,5 @@ coverage/
 .vscode/
 project.private.config.json
 cloudfunctions/*/node_modules/
+# 产品文档只保留在本地，不推送公开仓库
+/docs/
