@@ -363,7 +363,7 @@
   <!-- 模态：对账明细 -->
   <dialog
     visible="{{batchDetailVisible}}"
-    title="对账明细"
+    title="{{batchDetailTitle}}"
     content="{{batchDetailText}}"
     showCancel="{{false}}"
     confirmText="知道了"

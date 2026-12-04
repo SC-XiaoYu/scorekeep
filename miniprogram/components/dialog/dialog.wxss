@@ -119,3 +119,12 @@
   color: var(--brand-700);
   line-height: 1.1;
 }
+.dlg-amount-label.pos,
+.dlg-amount-value.pos {
+  color: var(--pos);
+}
+
+.dlg-amount-label.neg,
+.dlg-amount-value.neg {
+  color: var(--neg);
+}

@@ -98,6 +98,7 @@ Page({
     recordConfirmAmount: '',
     discardVisible: false,
     batchDetailVisible: false,
+    batchDetailTitle: '对账明细',
     batchDetailText: '',
     dissolveCoolText: '',
     settleProgressText: '',
@@ -791,7 +792,7 @@ Page({
       lines.push('本批输入：');
       (group.records || []).forEach((r) => lines.push(`${r.mainText} · ${r.timeText}`));
     }
-    this.setData({ batchDetailVisible: true, batchDetailText: lines.join('\n') });
+    this.setData({ batchDetailVisible: true, batchDetailTitle: '对账明细', batchDetailText: lines.join('\n') });
   },
 
   closeBatchDetail() {
@@ -810,7 +811,7 @@ Page({
     }
     const lines = [`${record.mainText}`, `时间：${record.timeText}`, `状态：${record.statusText}`];
     if (record.sourceText) lines.push(record.sourceText);
-    wx.showModal({ title: '记录明细', content: lines.join('\n'), showCancel: false, confirmText: '关闭' });
+    this.setData({ batchDetailVisible: true, batchDetailTitle: '记录明细', batchDetailText: lines.join('\n') });
   },
 
   onRecordRevoke(e) {

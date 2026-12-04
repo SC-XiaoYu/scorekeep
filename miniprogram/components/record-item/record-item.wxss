@@ -63,3 +63,11 @@
   background: var(--brand-50);
   font-weight: 600;
 }
+
+.rmain.pos {
+  color: var(--pos);
+}
+
+.rmain.neg {
+  color: var(--neg);
+}

@@ -86,13 +86,25 @@ function decorate() {
   st.records = (st.records || []).map((r) => {
     const pendingRevoke = revokeIds.indexOf(r._id) >= 0;
     const meta = label.recordStatusMeta(r.status, pendingRevoke);
+    // 不指定收付用「我 付/收」表达，避免「应收/应付」与金额方向混淆
+    const mainText =
+      r.type === 'unspecified'
+        ? `${nameOf(r.creatorOpenid)} ${r.direction === 'credit' ? '收' : '付'} ${r.amount} 分`
+        : label.recordMainText(r, meOpenid, nameOf);
+    const amountMatch = mainText.match(/^(.*?)(\d+)\s*分$/);
+    let amountClass = '';
+    if (r.type === 'unspecified') amountClass = r.direction === 'credit' ? 'pos' : 'neg';
+    else if (r.toOpenid === meOpenid) amountClass = 'pos';
+    else if (r.fromOpenid === meOpenid) amountClass = 'neg';
     const item = Object.assign({}, r, {
-      mainText: label.recordMainText(r, meOpenid, nameOf),
-      statusText: meta.text,
+      mainText,
+      mainPrefix: amountMatch ? amountMatch[1] : mainText,
+      statusText: r.batchId ? `对账 ${meta.text}` : meta.text,
       tone: meta.tone,
       strike: meta.strike,
       timeText: format.timeText(r.createdAt, now),
-      amountText: r.amount + ' 分'
+      amountText: amountMatch ? `${amountMatch[2]} 分` : '',
+      amountClass
     });
     item.canRevoke =
       !!st.permissions.canRevoke &&
@@ -110,7 +122,7 @@ function decorate() {
       r.status === 'pending_confirm' &&
       r.creatorOpenid === meOpenid &&
       r.toOpenid === meOpenid;
-    if (r.type === 'unspecified' && r.batchId && r.status === 'effective') {
+    if (r.type === 'unspecified' && !r.batchId && r.status === 'effective') {
       const batch = batchById[r.batchId];
       const matchings = (batch && batch.matchings) || [];
       const peerLabel = r.direction === 'credit' ? '来自' : '付给';

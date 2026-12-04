@@ -21,16 +21,13 @@
         </view>
         <view wx:if="{{item.canRevoke}}" class="ract ract-danger" catchtap="onRevokeBatch" data-batchid="{{item.batchId}}">撤回本批</view>
       </view>
-      <view wx:for="{{item.records}}" wx:for-item="rec" wx:key="_id" class="brow" data-record="{{rec}}" catchtap="onRecordTap">
-        <view class="brow-main">
-          <text class="brow-text {{rec.strike ? 'strike' : ''}}">{{rec.mainText}}</text>
-          <text class="tag tag-{{rec.tone}}">{{rec.statusText}}</text>
-        </view>
-        <view class="brow-meta">
-          <text class="tiny">{{rec.timeText}}</text>
-          <text wx:if="{{rec.sourceText}}" class="rsource">{{rec.sourceText}}</text>
-        </view>
-      </view>
+      <record-item
+        wx:for="{{item.records}}"
+        wx:for-item="rec"
+        wx:key="_id"
+        record="{{rec}}"
+        bind:tap="onRecordTap"
+      />
     </view>
 
     <!-- 单笔记录 -->
