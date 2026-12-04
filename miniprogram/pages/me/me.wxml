@@ -1,0 +1,46 @@
+<view class="page theme-{{theme}}">
+  <nav-bar title="我的" bind:back="onBack"></nav-bar>
+
+  <view class="page-pad">
+    <view class="me-head card">
+      <view class="avatar avatar-lg" style="background:{{avatarColor}};">
+        <image wx:if="{{user.avatarFileID}}" class="avatar-img" src="{{user.avatarFileID}}" mode="aspectFill"></image>
+        <text wx:else>{{avatarText}}</text>
+      </view>
+      <view class="me-info">
+        <view class="me-name">{{user.nickName || '微信用户'}}</view>
+        <view class="me-sub">本月 <text class="{{monthScoreClass}}">{{monthScoreText}}</text> 分 · {{monthRooms}} 场</view>
+      </view>
+      <button class="btn btn-soft btn-sm" bindtap="editProfile">编辑资料</button>
+    </view>
+
+    <view class="menu card">
+      <view class="list-row" bindtap="editProfile" hover-class="row-hover">
+        <text class="menu-text">修改个人资料</text>
+        <view class="menu-arrow">›</view>
+      </view>
+      <view class="divider-2"></view>
+      <view class="list-row" bindtap="goRooms" hover-class="row-hover">
+        <text class="menu-text">加入过的房间</text>
+        <view class="menu-right">
+          <text wx:if="{{roomCount}}" class="tiny">{{roomCount}}</text>
+          <view class="menu-arrow">›</view>
+        </view>
+      </view>
+      <view class="divider-2"></view>
+      <view class="list-row" bindtap="goStats" hover-class="row-hover">
+        <text class="menu-text">统计</text>
+        <view class="menu-arrow">›</view>
+      </view>
+      <view class="divider-2"></view>
+      <view class="list-row" bindtap="goSettings" hover-class="row-hover">
+        <text class="menu-text">系统设置</text>
+        <view class="menu-arrow">›</view>
+      </view>
+    </view>
+
+    <view class="me-foot" bindtap="goAbout">
+      <text class="link-muted">关于小牌本</text>
+    </view>
+  </view>
+</view>

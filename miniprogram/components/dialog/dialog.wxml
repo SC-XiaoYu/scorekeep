@@ -1,0 +1,10 @@
+<view wx:if="{{visible}}" class="dlg-mask" catchtouchmove="noop"></view>
+<view wx:if="{{visible}}" class="dlg" catchtap="noop">
+  <view wx:if="{{title}}" class="dlg-title">{{title}}</view>
+  <view wx:if="{{content}}" class="dlg-content">{{content}}</view>
+  <slot></slot>
+  <view class="dlg-actions">
+    <button wx:if="{{showCancel}}" class="dlg-btn dlg-cancel" bindtap="onCancel">{{cancelText}}</button>
+    <button class="dlg-btn {{danger ? 'dlg-danger' : 'dlg-confirm'}}" bindtap="onConfirm">{{confirmText}}</button>
+  </view>
+</view>

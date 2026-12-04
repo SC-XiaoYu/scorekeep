@@ -1,0 +1,13 @@
+.page {
+  padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
+}
+
+.stats-empty {
+  margin-top: 8rpx;
+}
+
+.stats-tip {
+  margin-top: 20rpx;
+  padding: 0 8rpx;
+  line-height: 1.7;
+}

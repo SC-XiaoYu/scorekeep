@@ -1,0 +1,55 @@
+<view class="page theme-{{theme}}">
+  <nav-bar title="加入过的房间" bind:back="onBack"></nav-bar>
+
+  <view class="page-pad">
+    <view wx:if="{{loading}}" class="loading-list">
+      <view class="skeleton sk-line"></view>
+      <view class="skeleton sk-line"></view>
+      <view class="skeleton sk-line"></view>
+    </view>
+
+    <empty-state
+      wx:if="{{!loading && list.length === 0}}"
+      title="还没有加入过房间"
+      desc="创建一个房间，或输入房间号加入"
+      actionText="去创建 / 加入"
+      bind:action="goHome"
+    />
+
+    <view
+      wx:for="{{list}}"
+      wx:key="roomId"
+      class="rrow card"
+      data-roomid="{{item.roomId}}"
+      data-status="{{item.status}}"
+      bindtap="open"
+      hover-class="row-hover"
+    >
+      <view class="rrow-top">
+        <view class="rrow-code num">{{item.code}}</view>
+        <view class="rrow-tags">
+          <text class="tag tag-{{item.statusTone}}">{{item.statusText}}</text>
+          <text wx:if="{{item.isOwner}}" class="tag tag-brand">房主</text>
+        </view>
+        <view class="rrow-score num {{item.scoreClass}}">{{item.scoreText}}</view>
+      </view>
+      <view class="rrow-mid">
+        <text class="tiny">{{item.modeText}} · {{item.memberCount}} 人</text>
+        <text class="tiny">{{item.timeText}}</text>
+      </view>
+      <view class="rrow-bottom">
+        <view class="avatars">
+          <view wx:for="{{item.others}}" wx:for-item="o" wx:key="nickName" class="mini-avatar" style="background:{{o.color}};">
+            <image wx:if="{{o.avatarFileID}}" class="avatar-img" src="{{o.avatarFileID}}" mode="aspectFill"></image>
+            <text wx:else>{{o.text}}</text>
+          </view>
+        </view>
+        <text class="tiny ellipsis others">{{item.othersText || '暂无其他玩家'}}</text>
+        <text class="go-text">{{item.status === 'settled' ? '查看结果' : '进入房间'}} ›</text>
+      </view>
+    </view>
+
+    <view wx:if="{{loadingMore}}" class="more-tip">加载中…</view>
+    <view wx:if="{{!hasMore && list.length > 0}}" class="more-tip">没有更多了</view>
+  </view>
+</view>

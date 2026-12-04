@@ -1,0 +1,59 @@
+.amount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.amount-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8rpx;
+  flex: 1;
+  min-width: 0;
+}
+
+.amount-input {
+  font-size: 68rpx;
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 100rpx;
+  height: 96rpx;
+  line-height: 96rpx;
+  flex: 1;
+}
+
+.amount-unit {
+  font-size: 26rpx;
+  color: var(--ink-3);
+}
+
+.quick {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10rpx;
+  width: 240rpx;
+  flex-shrink: 0;
+}
+
+.qbtn {
+  height: 58rpx;
+  border-radius: 16rpx;
+  background: var(--bg);
+  border: 1rpx solid var(--line);
+  font-size: 23rpx;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+
+.qbtn-hover {
+  background: var(--brand-50);
+  border-color: var(--brand-100);
+}
+
+.qbtn-clear {
+  color: var(--ink-3);
+}

@@ -1,0 +1,117 @@
+<view class="page theme-{{theme}}">
+  <nav-bar title="{{mode === 'report' ? '结算报表' : '历史详情'}}" bind:back="onBack"></nav-bar>
+
+  <view wx:if="{{loading}}" class="page-pad">
+    <view class="skeleton sk-card"></view>
+    <view class="skeleton sk-card"></view>
+  </view>
+
+  <view class="page-pad" wx:if="{{!loading}}">
+    <!-- 报表（分享 token，只读脱敏） -->
+    <block wx:if="{{mode === 'report'}}">
+      <view class="banner">
+        <view class="banner-title">结算报表</view>
+        <view class="banner-sub">房间 {{roomCode}} · {{settledAtText}}</view>
+        <view class="banner-sub">{{modeText}}</view>
+        <view class="banner-total">{{reportTotalsText}}</view>
+      </view>
+      <view wx:for="{{reportPlayers}}" wx:key="label" class="p-row card">
+        <view class="p-name-row">
+          <text class="p-name">{{item.label}}</text>
+          <text wx:if="{{item.isMvp}}" class="mvp">MVP</text>
+        </view>
+        <view class="p-right">
+          <text class="num p-amount">{{item.amountText || ('净分 ' + item.scoreText)}}</text>
+        </view>
+      </view>
+      <view class="report-note">
+        <text class="tiny">报表由分享链接打开，仅含脱敏汇总，不含逐笔明细与头像；7 天后失效。</text>
+      </view>
+      <view class="report-action">
+        <button class="btn btn-primary btn-block" bindtap="goHome">我也要记分</button>
+      </view>
+    </block>
+
+    <!-- 7 天内详情 -->
+    <block wx:elif="{{available}}">
+      <view class="banner">
+        <view class="banner-title">房间 {{roomCode}}</view>
+        <view class="banner-sub">{{settledAtText}} · {{modeText}}</view>
+        <view class="banner-total">{{totalText}}</view>
+      </view>
+
+      <view class="sec-title">玩家结果</view>
+      <view wx:for="{{players}}" wx:key="openid" class="p-row card">
+        <view class="avatar" style="background:{{item.avatarColor}};">
+          <image wx:if="{{item.avatarFileID}}" class="avatar-img" src="{{item.avatarFileID}}" mode="aspectFill"></image>
+          <text wx:else>{{item.avatarText}}</text>
+        </view>
+        <view class="p-info">
+          <view class="p-name-row">
+            <text class="p-name ellipsis">{{item.nickName}}</text>
+            <text wx:if="{{item.isMvp}}" class="mvp">MVP</text>
+            <text wx:if="{{item.isMe}}" class="tag tag-brand p-me">我</text>
+            <text wx:if="{{item.left}}" class="tag tag-muted p-me">已离场</text>
+          </view>
+          <view class="tiny">净分 <text class="{{item.scoreClass}}">{{item.scoreText}}</text></view>
+        </view>
+        <text wx:if="{{item.amountText}}" class="num p-amount">{{item.amountText}}</text>
+      </view>
+
+      <view class="sec-title">指定收支</view>
+      <view wx:if="{{records.length === 0}}" class="tiny empty-line">本局没有指定收付记录</view>
+      <view wx:for="{{records}}" wx:key="id" class="rec-row">
+        <view class="rec-main">
+          <text class="{{item.strike ? 'strike' : ''}}">{{item.mainText}}</text>
+          <text class="tag tag-{{item.tone}}">{{item.statusText}}</text>
+        </view>
+        <text class="tiny">{{item.timeText}}</text>
+      </view>
+
+      <view class="sec-title">不指定对账</view>
+      <view wx:if="{{batches.length === 0}}" class="tiny empty-line">本局没有不指定对账批次</view>
+      <view wx:for="{{batches}}" wx:key="batchId" class="batch-card">
+        <view class="b-head">
+          <text class="b-title">{{item.title}}</text>
+          <text class="tiny">应收 {{item.creditTotal}} · 应付 {{item.debitTotal}}</text>
+        </view>
+        <view wx:for="{{item.entries}}" wx:for-item="e" wx:key="name" class="b-line">
+          <text>{{e.name}}</text>
+          <text class="{{e.directionText === '应收' ? 'pos' : 'neg'}}">{{e.directionText}} {{e.amount}}</text>
+        </view>
+        <view wx:if="{{item.matchings.length}}" class="b-match">
+          <text class="tiny">匹配明细：</text>
+          <text wx:for="{{item.matchings}}" wx:for-item="m" wx:key="amount" class="tiny">{{m.from}} → {{m.to}} {{m.amount}}；</text>
+        </view>
+      </view>
+
+      <view class="detail-actions">
+        <button class="btn btn-primary btn-block" bindtap="openPoster">保存海报到相册</button>
+      </view>
+    </block>
+
+    <!-- 超过 7 天 -->
+    <block wx:else>
+      <view class="banner muted-banner">
+        <view class="banner-title">房间 {{roomCode}}</view>
+        <view class="banner-sub">{{settledAtText}}</view>
+        <view class="banner-total">{{totalText}}</view>
+      </view>
+      <view class="expired">
+        <view class="expired-title">明细已过期（仅保留 7 天）</view>
+        <view class="tiny">以上为每日汇总保留的摘要，逐笔记录与匹配明细已清理。</view>
+      </view>
+      <view class="detail-actions">
+        <button class="btn btn-soft btn-block" disabled>保存海报（明细已过期）</button>
+      </view>
+    </block>
+  </view>
+
+  <poster-canvas
+    visible="{{posterVisible}}"
+    payload="{{posterData}}"
+    bind:close="closePoster"
+    bind:saved="onPosterSaved"
+    bind:failed="onPosterFailed"
+  />
+</view>

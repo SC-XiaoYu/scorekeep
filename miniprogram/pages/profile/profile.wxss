@@ -1,0 +1,55 @@
+.profile-card {
+  margin-top: 20rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14rpx;
+  padding: 36rpx 28rpx;
+}
+
+.card {
+  margin-top: 20rpx;
+}
+
+.avatar-btn {
+  position: relative;
+  background: transparent;
+  padding: 0;
+  border: none;
+  line-height: 1;
+}
+
+.avatar-btn::after {
+  border: none;
+}
+
+.avatar-btn .avatar {
+  width: 144rpx;
+  height: 144rpx;
+  font-size: 52rpx;
+}
+
+.camera {
+  position: absolute;
+  right: -4rpx;
+  bottom: -4rpx;
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #ffffff;
+  font-size: 30rpx;
+  line-height: 44rpx;
+  text-align: center;
+  border: 4rpx solid var(--card);
+}
+
+.profile-actions {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 40rpx;
+}
+
+.profile-actions .btn {
+  flex: 1;
+}

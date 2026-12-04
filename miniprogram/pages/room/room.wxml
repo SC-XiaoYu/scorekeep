@@ -1,0 +1,339 @@
+<view class="page theme-{{theme}} room-page">
+  <nav-bar title="房间 {{room.code || '…'}}" bind:back="onBack"></nav-bar>
+
+  <view wx:if="{{netTip}}" class="net-tip">{{netTip}}</view>
+
+  <view wx:if="{{phase === 'loading' && !room}}" class="room-loading">
+    <view class="skeleton sk-card"></view>
+    <view class="skeleton sk-card"></view>
+    <view class="skeleton sk-card"></view>
+  </view>
+
+  <view wx:if="{{phase === 'error'}}" class="page-pad room-error">
+    <empty-state title="房间加载失败" desc="请检查网络后重试；若房间已解散，将返回首页" actionText="重新加载" bind:action="reload" />
+  </view>
+
+  <view wx:if="{{room}}" class="page-pad room-body">
+    <room-card
+      room="{{room}}"
+      statusTags="{{statusTags}}"
+      pendingText="{{pendingText}}"
+      settleModeText="{{settleModeText}}"
+      bind:copy="copyCode"
+      bind:qrcode="showQr"
+      bind:share="showShare"
+    />
+
+    <player-list
+      members="{{members}}"
+      meOpenid="{{me.openid}}"
+      frozen="{{activeBatch && activeBatch.status === 'reconciling'}}"
+      canExit="{{permissions.canExit}}"
+      bind:playerTap="goMe"
+      bind:exitRoom="exitRoom"
+    />
+
+    <batch-panel
+      wx:if="{{activeBatch}}"
+      batch="{{activeBatch}}"
+      remainsText="{{batchRemainsText}}"
+      urgent="{{batchUrgent}}"
+      disabled="{{activeBatch.status !== 'collecting'}}"
+      canOperate="{{permissions.canReconcile}}"
+      bind:noWin="onNoWin"
+      bind:reinput="onReinput"
+      bind:reconcile="onReconcileNow"
+      bind:edit="openEditBatch"
+      bind:withdraw="onWithdrawInput"
+    />
+
+    <!-- 结算中进度 -->
+    <view wx:if="{{room.status === 'settling'}}" class="status-card card">
+      <view class="status-title">结算确认中</view>
+      <view class="status-line">{{settleProgressText}} · 房间已锁定，不能记账或加入</view>
+      <view wx:if="{{settleRemainText}}" class="tiny">{{settleRemainText}}后未通过，房主可发起解散</view>
+    </view>
+
+    <!-- 解散投票中 -->
+    <view wx:if="{{room.status === 'dissolving'}}" class="status-card card warn-card">
+      <view class="status-title">解散投票中</view>
+      <view class="status-line">已同意 {{room.pending.dissolve.approvedOpenids.length}} / {{room.pending.dissolve.voters.length}} · {{voteRemains}}</view>
+      <view class="tiny">房间只读，仅投票可操作；离线视为未同意</view>
+    </view>
+
+    <!-- 正常房间：记录 + 房主解散 -->
+    <block wx:if="{{room.status !== 'settled'}}">
+      <record-list
+        groups="{{groups}}"
+        onlyMine="{{onlyMine}}"
+        total="{{total}}"
+        hasMore="{{hasMore}}"
+        bind:toggleOnlyMine="toggleOnlyMine"
+        bind:revoke="onRecordRevoke"
+        bind:revokeBatch="requestRevokeBatch"
+        bind:respond="onChargeRespond"
+        bind:cancelCharge="cancelCharge"
+        bind:loadMore="loadMoreRecords"
+        bind:recordTap="onRecordTap"
+      />
+
+      <view wx:if="{{permissions.isOwner}}" class="dissolve-line" bindtap="onDissolve">
+        <text class="link-danger">{{dissolveCoolText || '房主 · 解散房间'}}</text>
+      </view>
+      <view wx:else class="dissolve-hint">
+        <text class="tiny">{{dissolveCoolText || '房间由房主创建，解散需房主发起'}}</text>
+      </view>
+    </block>
+
+    <!-- 结算结果 -->
+    <block wx:else>
+      <view class="result-banner">
+        <view class="rb-title">结算结果</view>
+        <view class="rb-sub">{{resultModeText}}</view>
+        <view class="rb-total">{{resultTotalsText}}</view>
+      </view>
+
+      <view wx:if="{{!result}}" class="result-loading">
+        <text class="tiny">正在加载结算结果…</text>
+      </view>
+
+      <view wx:for="{{resultPlayers}}" wx:key="openid" class="rp card">
+        <view class="avatar" style="background:{{item.avatarColor}};">
+          <image wx:if="{{item.avatarFileID}}" class="avatar-img" src="{{item.avatarFileID}}" mode="aspectFill"></image>
+          <text wx:else>{{item.avatarText}}</text>
+        </view>
+        <view class="rp-info">
+          <view class="rp-name-row">
+            <text class="rp-name ellipsis">{{item.nickName}}</text>
+            <text wx:if="{{item.isMvp}}" class="mvp">MVP</text>
+            <text wx:if="{{item.isMe}}" class="tag tag-brand rp-me">我</text>
+          </view>
+          <view class="rp-score num {{item.scoreClass}}">净分 {{item.scoreText}}</view>
+        </view>
+        <view class="rp-amount">
+          <text class="num {{item.amountClass}}">{{item.amountText}}</text>
+        </view>
+      </view>
+
+      <view class="result-note">
+        <text class="tiny">以上仅为记录结果，不构成债权凭证 · </text>
+        <text class="link-muted" bindtap="openNotice">《用户须知》</text>
+      </view>
+
+      <view class="result-history" bindtap="goHistory">
+        <text class="link">查看逐笔明细 ›</text>
+        <text class="tiny">（明细保留 7 天）</text>
+      </view>
+
+      <view class="result-finish" bindtap="finish">完成并返回首页</view>
+
+      <view wx:if="{{permissions.isOwner}}" class="dissolve-line" bindtap="onDissolve">
+        <text class="link-danger">房主 · 解散房间</text>
+      </view>
+    </block>
+
+    <view class="bottom-spacer"></view>
+  </view>
+
+  <!-- 底部操作条 -->
+  <view class="bottom-bar" wx:if="{{room}}">
+    <block wx:if="{{room.status === 'settled'}}">
+      <button class="btn btn-ghost bar-btn" bindtap="openPoster">保存海报</button>
+      <button class="btn btn-primary bar-btn" open-type="share">分享给好友</button>
+    </block>
+    <block wx:elif="{{room.status === 'dissolving'}}">
+      <button class="btn btn-soft btn-block" disabled>解散投票中 · 仅投票可操作</button>
+    </block>
+    <block wx:elif="{{room.status === 'settling'}}">
+      <button class="btn btn-soft btn-block" disabled>结算中 · {{settleProgressText}}</button>
+    </block>
+    <block wx:else>
+      <button class="btn btn-primary bar-btn bar-main" bindtap="openRecord" disabled="{{!permissions.canRecord}}">＋ 记账</button>
+      <button class="btn btn-ghost bar-btn" bindtap="openSettle" disabled="{{!permissions.canSettle}}">结算</button>
+    </block>
+  </view>
+
+  <!-- 记账弹窗 -->
+  <sheet visible="{{recordVisible}}" title="{{recordEditId ? '修改本次对账' : '记账'}}" subtitle="{{recordPreview}}" bind:close="closeRecord">
+    <view class="seg">
+      <view class="seg-item {{recordMode === 'pay' ? 'active' : ''}}" data-mode="pay" bindtap="setRecordMode">指定支付</view>
+      <view class="seg-item {{recordMode === 'charge' ? 'active' : ''}}" data-mode="charge" bindtap="setRecordMode">指定收取</view>
+      <view class="seg-item {{recordMode === 'unspecified' ? 'active' : ''}}" data-mode="unspecified" bindtap="setRecordMode">不指定收付</view>
+    </view>
+
+    <block wx:if="{{recordMode !== 'unspecified'}}">
+      <view class="form-label select-label">{{recordMode === 'pay' ? '收款方' : '付款方'}}</view>
+      <view class="target-grid">
+        <view
+          wx:for="{{targets}}"
+          wx:key="openid"
+          class="tcard {{recordTarget === item.openid ? 'active' : ''}}"
+          data-openid="{{item.openid}}"
+          bindtap="pickTarget"
+        >
+          <view class="avatar avatar-sm" style="background:{{item.avatarColor}};">
+            <image wx:if="{{item.avatarFileID}}" class="avatar-img" src="{{item.avatarFileID}}" mode="aspectFill"></image>
+            <text wx:else>{{item.avatarText}}</text>
+          </view>
+          <text class="tname ellipsis">{{item.nickName}}</text>
+        </view>
+        <view wx:if="{{targets.length === 0}}" class="inline-tip">房间内暂无其他在房玩家，无法指定对方</view>
+      </view>
+      <view class="payee-line">
+        <text class="tiny">{{recordMode === 'pay' ? '付款方：我（只读）' : '收款方：我（只读）'}}</text>
+      </view>
+    </block>
+
+    <block wx:else>
+      <view class="dir-row">
+        <view class="chip {{recordDirection === 'credit' ? 'active' : ''}}" data-dir="credit" bindtap="setDirection">我应收</view>
+        <view class="chip {{recordDirection === 'debit' ? 'active' : ''}}" data-dir="debit" bindtap="setDirection">我应付</view>
+      </view>
+      <text class="inline-tip dir-tip">只记本人金额，不指定对方；提交后进入 30 秒对账窗口，账平才生效</text>
+    </block>
+
+    <view class="amount-box">
+      <amount-input value="{{recordAmount}}" bind:change="onRecordAmount" />
+    </view>
+
+    <view class="preview-box">{{recordPreview}}</view>
+
+    <view slot="footer" class="sheet-actions">
+      <button class="btn btn-ghost" bindtap="closeRecord">取消</button>
+      <button class="btn btn-primary" loading="{{recordSubmitting}}" bindtap="submitRecord">
+        {{recordMode === 'pay' ? '确认支付' : (recordMode === 'charge' ? '发起收取' : '确认')}}
+      </button>
+    </view>
+  </sheet>
+
+  <!-- 发起结算 -->
+  <sheet visible="{{settleVisible}}" title="发起结算" subtitle="需当前在房间内的其他玩家全员同意" bind:close="closeSettle">
+    <view class="kv">
+      <text class="kv-label">结算方式</text>
+      <text class="kv-value">{{settleModeText}}</text>
+    </view>
+    <view wx:if="{{room.settleMode === 'money'}}" class="price-box">
+      <view class="form-label">单价（结算时可修改）</view>
+      <view class="field">
+        <input class="input" type="digit" value="{{settlePriceText}}" bindinput="onSettlePrice" placeholder="例如 5" placeholder-class="placeholder" />
+        <text class="tiny">元 / 分</text>
+      </view>
+    </view>
+    <view class="settle-players">
+      <view wx:for="{{settlePlayers}}" wx:key="openid" class="sp-row">
+        <view class="avatar avatar-sm" style="background:{{item.avatarColor}};"><text>{{item.avatarText}}</text></view>
+        <text class="sp-name ellipsis">{{item.nickName}}</text>
+        <text class="num {{item.scoreClass}} sp-score">净分 {{item.scoreText}}</text>
+        <text wx:if="{{item.amountText}}" class="num {{item.amountClass}} sp-amount">{{item.amountText}}</text>
+      </view>
+    </view>
+    <view class="settle-total">{{settleTotalText}}</view>
+    <view class="inline-tip">结算生效后房间只读，结果写入历史（逐笔明细 7 天、每日汇总长期）。</view>
+    <view slot="footer" class="sheet-actions">
+      <button class="btn btn-ghost" bindtap="closeSettle">取消</button>
+      <button class="btn btn-primary" loading="{{settleSubmitting}}" bindtap="submitSettle">确认发起</button>
+    </view>
+  </sheet>
+
+  <!-- 二维码 / 邀请 -->
+  <sheet visible="{{qrVisible}}" title="邀请好友" subtitle="微信扫一扫或输入房间号加入" bind:close="closeQr">
+    <view class="qr-box">
+      <view class="qr-code num">{{room.code}}</view>
+      <view class="qr-tip">房间号</view>
+      <view class="qr-note">微信扫一扫小程序码，或在首页输入房间号加入</view>
+    </view>
+    <view slot="footer" class="sheet-actions">
+      <button class="btn btn-ghost" bindtap="copyCode">复制房间号</button>
+      <button class="btn btn-primary" open-type="share">分享给好友</button>
+    </view>
+  </sheet>
+
+  <!-- 分享 / 海报 -->
+  <sheet visible="{{shareVisible}}" title="分享结算结果" subtitle="好友打开可查看脱敏报表，7 天内有效" bind:close="closeShare">
+    <view class="switch-row">
+      <view class="col">
+        <text class="share-label">匿名分享</text>
+        <text class="inline-tip">隐藏昵称，保留分数、金额与名次</text>
+      </view>
+      <switch class="switch" checked="{{shareAnonymous}}" color="#1E8A63" bindchange="toggleShareAnonymous" />
+    </view>
+    <view class="inline-tip">报表只包含房号、时间、人数、结算方式、每人净分与金额、MVP；不含逐笔明细、头像与 OpenID。</view>
+    <view slot="footer" class="sheet-actions">
+      <button class="btn btn-ghost" bindtap="openPoster">生成海报</button>
+      <button class="btn btn-primary" open-type="share">分享给好友</button>
+    </view>
+  </sheet>
+
+  <poster-canvas
+    visible="{{posterVisible}}"
+    payload="{{posterData}}"
+    bind:close="closePoster"
+    bind:saved="onPosterSaved"
+    bind:failed="onPosterFailed"
+  />
+
+  <!-- 模态：付款方确认（不可关闭） -->
+  <dialog
+    visible="{{payerVisible}}"
+    title="待你确认"
+    content="{{payerContent}}"
+    cancelText="拒绝"
+    confirmText="确认支付"
+    bind:confirm="payerConfirm"
+    bind:cancel="payerReject"
+  ></dialog>
+
+  <!-- 模态：撤回确认 -->
+  <dialog
+    visible="{{revokeRespondVisible}}"
+    title="撤回待确认"
+    content="{{revokeRespondText}}"
+    cancelText="拒绝"
+    confirmText="同意"
+    bind:confirm="revokeAgree"
+    bind:cancel="revokeReject"
+  ></dialog>
+
+  <!-- 模态：结算同意 -->
+  <dialog
+    visible="{{settleRespondVisible}}"
+    title="是否同意结算"
+    content="{{settleRespondText}}"
+    cancelText="拒绝"
+    confirmText="同意"
+    bind:confirm="settleAgree"
+    bind:cancel="settleReject"
+  ></dialog>
+
+  <!-- 模态：解散投票 -->
+  <dialog
+    visible="{{voteVisible}}"
+    title="解散投票"
+    content="{{voteText}}"
+    cancelText="拒绝"
+    confirmText="同意"
+    bind:confirm="voteAgree"
+    bind:cancel="voteReject"
+  ></dialog>
+
+  <!-- 模态：续期 -->
+  <dialog
+    visible="{{renewVisible}}"
+    title="房间即将到期"
+    content="{{renewText}}"
+    cancelText="不续期"
+    confirmText="续期"
+    bind:confirm="renewAgree"
+    bind:cancel="renewReject"
+  ></dialog>
+
+  <!-- 模态：账不平结果 -->
+  <dialog
+    visible="{{unbalancedVisible}}"
+    title="本次对账未平"
+    content="{{unbalancedText}}"
+    showCancel="{{false}}"
+    confirmText="知道了"
+    bind:confirm="closeUnbalanced"
+  ></dialog>
+</view>

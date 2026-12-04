@@ -1,0 +1,96 @@
+.loading-list {
+  margin-top: 24rpx;
+}
+
+.sk-line {
+  height: 180rpx;
+  margin-bottom: 20rpx;
+  border-radius: 28rpx;
+}
+
+.rrow {
+  margin-top: 20rpx;
+  padding: 24rpx 26rpx;
+}
+
+.row-hover {
+  opacity: 0.85;
+  transform: scale(0.995);
+}
+
+.rrow-top {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.rrow-code {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--brand-700);
+  letter-spacing: 0.08em;
+}
+
+.rrow-tags {
+  display: flex;
+  gap: 8rpx;
+  flex: 1;
+}
+
+.rrow-score {
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.rrow-mid {
+  margin-top: 8rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rrow-bottom {
+  margin-top: 14rpx;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.avatars {
+  display: flex;
+}
+
+.mini-avatar {
+  width: 38rpx;
+  height: 38rpx;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 18rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: -10rpx;
+  border: 2rpx solid var(--card);
+  overflow: hidden;
+}
+
+.others {
+  flex: 1;
+  min-width: 0;
+  margin-left: 6rpx;
+}
+
+.go-text {
+  font-size: 22rpx;
+  color: var(--brand-700);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.more-tip {
+  text-align: center;
+  font-size: 22rpx;
+  color: var(--ink-3);
+  padding: 24rpx 0;
+}

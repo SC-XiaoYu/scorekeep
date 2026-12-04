@@ -1,0 +1,92 @@
+.room-card {
+  padding: 28rpx;
+}
+
+.rc-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.rc-code {
+  font-size: 52rpx;
+  font-weight: 700;
+  color: var(--brand-700);
+  letter-spacing: 0.1em;
+  line-height: 1.15;
+}
+
+.rc-acts {
+  display: flex;
+  gap: 22rpx;
+  padding-top: 4rpx;
+}
+
+.rc-act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+  font-size: 20rpx;
+  color: var(--ink-3);
+  width: 76rpx;
+  padding: 4rpx 0;
+  border-radius: 14rpx;
+}
+
+.rc-hover {
+  background: var(--line-2);
+}
+
+.rc-ic {
+  width: 36rpx;
+  height: 36rpx;
+  position: relative;
+}
+
+.ic-copy::before,
+.ic-copy::after {
+  content: '';
+  position: absolute;
+  width: 20rpx;
+  height: 20rpx;
+  border: 2rpx solid var(--ink-3);
+  border-radius: 5rpx;
+}
+
+.ic-copy::before {
+  left: 5rpx;
+  top: 9rpx;
+}
+
+.ic-copy::after {
+  left: 11rpx;
+  top: 3rpx;
+  background: var(--card);
+}
+
+.ic-qr {
+  background-image: linear-gradient(var(--ink-3), var(--ink-3)),
+    linear-gradient(var(--ink-3), var(--ink-3)), linear-gradient(var(--ink-3), var(--ink-3)),
+    radial-gradient(circle, var(--ink-3) 1.5rpx, transparent 1.6rpx);
+  background-size: 12rpx 12rpx, 12rpx 12rpx, 12rpx 12rpx, 10rpx 10rpx;
+  background-position: 2rpx 2rpx, 22rpx 2rpx, 2rpx 22rpx, 12rpx 12rpx;
+  background-repeat: no-repeat;
+}
+
+.ic-share::before {
+  content: '↗';
+  position: absolute;
+  left: 0;
+  top: -2rpx;
+  font-size: 34rpx;
+  color: var(--ink-3);
+  line-height: 1;
+}
+
+.rc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 18rpx;
+}

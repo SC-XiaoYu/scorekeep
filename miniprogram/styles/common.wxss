@@ -1,0 +1,538 @@
+/* 通用布局与控件（全局唯一来源，页面只做组合） */
+.page {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
+}
+
+.page-pad {
+  padding-left: 32rpx;
+  padding-right: 32rpx;
+}
+
+.card {
+  background: var(--card);
+  border-radius: var(--radius-card);
+  padding: 24rpx 28rpx;
+  box-shadow: var(--shadow);
+}
+
+.card + .card {
+  margin-top: 20rpx;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.muted {
+  color: var(--ink-3);
+}
+
+.ink2 {
+  color: var(--ink-2);
+}
+
+.tiny {
+  font-size: 22rpx;
+  color: var(--ink-3);
+}
+
+.small {
+  font-size: 24rpx;
+}
+
+.body {
+  font-size: 27rpx;
+  line-height: 1.6;
+}
+
+.section-title {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+  letter-spacing: 0.02em;
+}
+
+.pos {
+  color: var(--pos);
+}
+
+.neg {
+  color: var(--neg);
+}
+
+.zero {
+  color: var(--ink-3);
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.strike {
+  text-decoration: line-through;
+  opacity: 0.72;
+}
+
+.ellipsis {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.divider {
+  height: 1rpx;
+  background: var(--line);
+  margin: 20rpx 0;
+}
+
+.divider-2 {
+  height: 1rpx;
+  background: var(--line-2);
+}
+
+/* ── 标签 / 胶囊 */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 32rpx;
+  padding: 0 10rpx;
+  border-radius: 10rpx;
+  font-size: 21rpx;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.tag-brand {
+  background: var(--brand-50);
+  color: var(--brand-700);
+}
+
+.tag-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.tag-muted {
+  background: var(--line-2);
+  color: var(--ink-3);
+}
+
+.tag-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 44rpx;
+  padding: 0 18rpx;
+  border-radius: 22rpx;
+  font-size: 22rpx;
+  color: var(--ink-2);
+  background: var(--line-2);
+}
+
+.chip.active {
+  color: var(--brand-700);
+  background: var(--brand-50);
+  font-weight: 600;
+}
+
+/* ── 按钮 */
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 92rpx;
+  padding: 0 36rpx;
+  border-radius: var(--radius-btn);
+  font-size: 29rpx;
+  font-weight: 600;
+  border: none;
+  line-height: 1;
+}
+
+.btn::after {
+  border: none;
+}
+
+.btn-primary {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.btn-primary.btn-disabled,
+.btn-primary[disabled] {
+  background: var(--brand-100);
+  color: var(--brand-700);
+  opacity: 0.7;
+}
+
+.btn-ghost {
+  background: var(--card);
+  color: var(--ink);
+  border: 1rpx solid var(--line);
+}
+
+.btn-soft {
+  background: var(--brand-50);
+  color: var(--brand-700);
+}
+
+.btn-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.btn-sm {
+  height: 64rpx;
+  padding: 0 24rpx;
+  font-size: 25rpx;
+  border-radius: 18rpx;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn-text {
+  background: transparent;
+  color: var(--brand-700);
+  font-weight: 600;
+}
+
+/* ── 输入 */
+.field {
+  display: flex;
+  align-items: center;
+  height: 92rpx;
+  padding: 0 24rpx;
+  background: var(--bg);
+  border-radius: 20rpx;
+  border: 1rpx solid var(--line);
+}
+
+.field.focus {
+  border-color: var(--brand);
+  background: var(--card);
+}
+
+.input {
+  flex: 1;
+  font-size: 30rpx;
+  color: var(--ink);
+  height: 100%;
+}
+
+.placeholder {
+  color: var(--ink-3);
+}
+
+/* ── 头像 */
+.avatar {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.avatar-sm {
+  width: 44rpx;
+  height: 44rpx;
+  font-size: 20rpx;
+}
+
+.avatar-lg {
+  width: 112rpx;
+  height: 112rpx;
+  font-size: 40rpx;
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+}
+
+.avatar-left {
+  opacity: 0.5;
+}
+
+/* ── 列表行 */
+.list-row {
+  display: flex;
+  align-items: center;
+  min-height: 108rpx;
+  padding: 14rpx 0;
+}
+
+.list-arrow {
+  width: 28rpx;
+  height: 28rpx;
+  opacity: 0.5;
+}
+
+/* ── 底栏 */
+.bottom-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  padding: 18rpx 32rpx calc(18rpx + env(safe-area-inset-bottom));
+  background: var(--card);
+  border-top: 1rpx solid var(--line);
+  display: flex;
+  gap: 20rpx;
+}
+
+.bottom-spacer {
+  height: calc(150rpx + env(safe-area-inset-bottom));
+}
+
+/* ── 空态 */
+.empty-wrap {
+  padding: 80rpx 40rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.empty-illus {
+  width: 180rpx;
+  height: 140rpx;
+  position: relative;
+  margin-bottom: 28rpx;
+}
+
+.empty-illus .paper {
+  position: absolute;
+  left: 30rpx;
+  top: 18rpx;
+  width: 110rpx;
+  height: 96rpx;
+  background: var(--card);
+  border-radius: 18rpx;
+  border: 2rpx solid var(--line);
+  transform: rotate(-6deg);
+}
+
+.empty-illus .paper-2 {
+  position: absolute;
+  left: 48rpx;
+  top: 34rpx;
+  width: 110rpx;
+  height: 96rpx;
+  background: var(--brand-50);
+  border-radius: 18rpx;
+  border: 2rpx solid var(--brand-100);
+  transform: rotate(5deg);
+}
+
+.empty-illus .line {
+  position: absolute;
+  height: 6rpx;
+  border-radius: 3rpx;
+  background: var(--brand-100);
+}
+
+.empty-title {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: center;
+}
+
+.empty-desc {
+  margin-top: 10rpx;
+  font-size: 23rpx;
+  color: var(--ink-3);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.empty-action {
+  margin-top: 28rpx;
+}
+
+.link {
+  color: var(--brand-700);
+  font-weight: 600;
+}
+
+.link-muted {
+  color: var(--ink-3);
+  font-size: 22rpx;
+}
+
+.link-danger {
+  color: var(--danger);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+/* ── 顶部网络提示 */
+.net-tip {
+  margin: 8rpx 32rpx 0;
+  padding: 12rpx 20rpx;
+  border-radius: 16rpx;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 22rpx;
+  text-align: center;
+}
+
+/* ── Key-Value */
+.kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18rpx 0;
+}
+
+.kv-label {
+  font-size: 26rpx;
+  color: var(--ink-2);
+}
+
+.kv-value {
+  font-size: 26rpx;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* ── 表单 */
+.form-label {
+  font-size: 25rpx;
+  color: var(--ink-2);
+  margin-bottom: 14rpx;
+}
+
+.radio-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 26rpx 24rpx;
+  border-radius: 22rpx;
+  border: 2rpx solid var(--line);
+  background: var(--card);
+}
+
+.radio-card.active {
+  border-color: var(--brand);
+  background: var(--brand-50);
+}
+
+.radio-dot {
+  width: 34rpx;
+  height: 34rpx;
+  border-radius: 50%;
+  border: 2rpx solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.radio-card.active .radio-dot {
+  border-color: var(--brand);
+}
+
+.radio-dot-inner {
+  width: 18rpx;
+  height: 18rpx;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 26rpx 0;
+}
+
+.switch {
+  transform: scale(0.9);
+}
+
+/* ── toast 风格由系统 wx.showToast 承担；这里只做页面内轻提示 */
+.inline-tip {
+  font-size: 22rpx;
+  color: var(--ink-3);
+  line-height: 1.6;
+}
+
+/* 动效 */
+.fade-in {
+  animation: xpb-fade 0.18s ease-out;
+}
+
+@keyframes xpb-fade {
+  from {
+    opacity: 0;
+    transform: translateY(8rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 骨架 */
+.skeleton {
+  background: var(--line-2);
+  border-radius: 12rpx;
+  animation: xpb-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes xpb-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}

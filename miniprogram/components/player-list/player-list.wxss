@@ -1,0 +1,80 @@
+.plist {
+  padding: 22rpx 28rpx 6rpx;
+}
+
+.phead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6rpx;
+}
+
+.prow {
+  display: flex;
+  align-items: center;
+  padding: 14rpx 0;
+  gap: 18rpx;
+}
+
+.prow-left {
+  opacity: 0.72;
+}
+
+.pinfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.pname-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.pname {
+  font-size: 27rpx;
+  font-weight: 500;
+  color: var(--ink);
+  max-width: 240rpx;
+}
+
+.ptag {
+  height: 28rpx;
+  font-size: 19rpx;
+  padding: 0 8rpx;
+}
+
+.pmeta {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  margin-top: 2rpx;
+}
+
+.online-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  background: var(--pos);
+}
+
+.pscore {
+  font-size: 32rpx;
+  font-weight: 700;
+  margin-left: 8rpx;
+}
+
+.pexit {
+  margin-left: 14rpx;
+  font-size: 22rpx;
+  color: var(--ink-3);
+  padding: 8rpx 4rpx;
+}
+
+.frozen-tip {
+  margin-top: 6rpx;
+  padding: 10rpx 0 14rpx;
+  font-size: 21rpx;
+  color: var(--ink-3);
+  text-align: center;
+}

@@ -1,0 +1,32 @@
+{
+  "pages": [
+    "pages/launch/launch",
+    "pages/disclaimer/disclaimer",
+    "pages/home/home",
+    "pages/room/room",
+    "pages/me/me",
+    "pages/profile/profile",
+    "pages/rooms/rooms",
+    "pages/stats/stats",
+    "pages/day/day",
+    "pages/history/history",
+    "pages/settings/settings",
+    "pages/about/about"
+  ],
+  "window": {
+    "navigationStyle": "custom",
+    "backgroundColor": "#F6F8F7",
+    "backgroundTextStyle": "dark",
+    "enablePullDownRefresh": false
+  },
+  "style": "v2",
+  "lazyCodeLoading": "requiredComponents",
+  "__usePrivacyCheck__": true,
+  "requiredPrivateInfos": [],
+  "permission": {
+    "scope.writePhotosAlbum": {
+      "desc": "用于保存结算海报到相册"
+    }
+  },
+  "sitemapLocation": "sitemap.json"
+}

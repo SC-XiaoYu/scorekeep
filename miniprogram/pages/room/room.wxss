@@ -1,0 +1,364 @@
+.room-page {
+  min-height: 100vh;
+  padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
+}
+
+.room-body {
+  padding-top: 16rpx;
+}
+
+.room-loading {
+  padding: 24rpx 32rpx;
+}
+
+.sk-card {
+  height: 200rpx;
+  border-radius: 32rpx;
+  margin-bottom: 20rpx;
+}
+
+.below {
+  margin-top: 20rpx;
+}
+
+/* 状态卡 */
+.status-card {
+  margin-top: 20rpx;
+  background: var(--warn-bg);
+  box-shadow: none;
+}
+
+.status-title {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: var(--warn);
+}
+
+.status-line {
+  margin-top: 6rpx;
+  font-size: 23rpx;
+  color: var(--warn);
+}
+
+.status-card .tiny {
+  color: var(--warn);
+  opacity: 0.85;
+  margin-top: 6rpx;
+}
+
+.warn-card {
+  background: var(--warn-bg);
+}
+
+/* 房主解散 */
+.dissolve-line {
+  margin-top: 24rpx;
+  text-align: center;
+  padding: 12rpx 0;
+}
+
+.dissolve-hint {
+  margin-top: 20rpx;
+  text-align: center;
+}
+
+/* 结算结果 */
+.result-banner {
+  margin-top: 20rpx;
+  background: var(--brand);
+  border-radius: 32rpx;
+  padding: 26rpx 28rpx;
+  color: #ffffff;
+}
+
+.rb-title {
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.rb-sub {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  opacity: 0.85;
+}
+
+.rb-total {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.result-loading {
+  margin-top: 20rpx;
+  text-align: center;
+}
+
+.rp {
+  margin-top: 16rpx;
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 20rpx 24rpx;
+}
+
+.rp-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.rp-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.rp-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink);
+  max-width: 260rpx;
+}
+
+.rp-me {
+  height: 28rpx;
+  font-size: 19rpx;
+  padding: 0 8rpx;
+}
+
+.mvp {
+  font-size: 19rpx;
+  font-weight: 700;
+  color: #b4721a;
+  background: #fff6e0;
+  border-radius: 8rpx;
+  padding: 2rpx 8rpx;
+}
+
+.rp-score {
+  margin-top: 4rpx;
+  font-size: 22rpx;
+}
+
+.rp-amount {
+  text-align: right;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.result-note {
+  margin-top: 26rpx;
+  text-align: center;
+}
+
+.result-history {
+  margin-top: 18rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+}
+
+/* 底部操作条 */
+.bar-btn {
+  flex: 1;
+  height: 92rpx;
+  min-width: 0;
+}
+
+.bar-main {
+  flex: 1.6;
+}
+
+/* 分段控件 */
+.seg {
+  display: flex;
+  background: var(--bg);
+  border-radius: 18rpx;
+  padding: 6rpx;
+  margin-bottom: 22rpx;
+}
+
+.seg-item {
+  flex: 1;
+  height: 66rpx;
+  border-radius: 14rpx;
+  font-size: 25rpx;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.seg-item.active {
+  background: var(--card);
+  color: var(--brand-700);
+  font-weight: 600;
+  box-shadow: 0 2rpx 8rpx rgba(21, 34, 32, 0.08);
+}
+
+.select-label {
+  margin-top: 4rpx;
+}
+
+.target-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14rpx;
+}
+
+.tcard {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 14rpx 16rpx;
+  border-radius: 18rpx;
+  border: 2rpx solid var(--line);
+  background: var(--card);
+  min-width: 0;
+}
+
+.tcard.active {
+  border-color: var(--brand);
+  background: var(--brand-50);
+}
+
+.tname {
+  font-size: 24rpx;
+  color: var(--ink);
+  flex: 1;
+  min-width: 0;
+}
+
+.payee-line {
+  margin-top: 12rpx;
+}
+
+.dir-row {
+  display: flex;
+  gap: 14rpx;
+  margin-bottom: 10rpx;
+}
+
+.dir-tip {
+  display: block;
+  margin-top: 8rpx;
+  line-height: 1.6;
+}
+
+.amount-box {
+  margin-top: 26rpx;
+  padding: 16rpx 20rpx;
+  background: var(--bg);
+  border-radius: 22rpx;
+}
+
+.preview-box {
+  margin-top: 18rpx;
+  padding: 16rpx 20rpx;
+  background: var(--brand-50);
+  border-radius: 16rpx;
+  font-size: 24rpx;
+  color: var(--brand-700);
+  text-align: center;
+  font-weight: 600;
+}
+
+.price-box {
+  margin-top: 8rpx;
+  margin-bottom: 16rpx;
+}
+
+.settle-players {
+  margin-top: 8rpx;
+}
+
+.sp-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 12rpx 0;
+  border-bottom: 1rpx solid var(--line-2);
+}
+
+.sp-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 25rpx;
+  color: var(--ink);
+}
+
+.sp-score {
+  font-size: 23rpx;
+}
+
+.sp-amount {
+  font-size: 24rpx;
+  font-weight: 600;
+  min-width: 110rpx;
+  text-align: right;
+}
+
+.settle-total {
+  margin-top: 14rpx;
+  font-size: 23rpx;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.share-label {
+  font-size: 27rpx;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.qr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20rpx 0 7rpx;
+}
+
+.qr-code {
+  font-size: 76rpx;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--brand-700);
+}
+
+.qr-tip {
+  font-size: 22rpx;
+  color: var(--ink-3);
+}
+
+.qr-note {
+  margin-top: 18rpx;
+  font-size: 23rpx;
+  color: var(--ink-3);
+  text-align: center;
+  line-height: 1.6;
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 20rpx;
+}
+
+.sheet-actions .btn {
+  flex: 1;
+}
+
+.bottom-spacer {
+  height: 40rpx;
+}
+
+.room-error {
+  padding-top: 40rpx;
+}
+
+.result-finish {
+  margin-top: 22rpx;
+  text-align: center;
+  font-size: 26rpx;
+  color: var(--ink-2);
+  font-weight: 600;
+}

@@ -1,0 +1,31 @@
+<view class="page theme-{{theme}}">
+  <nav-bar title="修改个人资料" bind:back="onBack"></nav-bar>
+
+  <view class="page-pad">
+    <view class="card profile-card">
+      <view class="form-label">头像</view>
+      <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+        <view class="avatar avatar-lg" style="background:{{avatarColor}};">
+          <image wx:if="{{avatarFileID}}" class="avatar-img" src="{{avatarFileID}}" mode="aspectFill"></image>
+          <text wx:else>{{avatarText}}</text>
+        </view>
+        <view class="camera">＋</view>
+      </button>
+      <text class="inline-tip">点击头像选择图片，使用默认头像也可正常记账</text>
+    </view>
+
+    <view class="card">
+      <view class="form-label">昵称</view>
+      <view class="field">
+        <input class="input" type="nickname" maxlength="16" placeholder="请输入昵称" placeholder-class="placeholder" value="{{nickName}}" bindinput="onNickInput" />
+        <text class="tiny">{{nickCount}}/16</text>
+      </view>
+      <text class="inline-tip">1~16 个字符，保存后房间内所有人实时可见；历史快照不变</text>
+    </view>
+
+    <view class="profile-actions">
+      <button class="btn btn-ghost" bindtap="cancel">取消</button>
+      <button class="btn {{canSave ? 'btn-primary' : 'btn-soft'}}" disabled="{{!canSave || saving}}" loading="{{saving}}" bindtap="save">保存</button>
+    </view>
+  </view>
+</view>

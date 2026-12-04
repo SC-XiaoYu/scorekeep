@@ -1,0 +1,63 @@
+.empty-wrap {
+  padding: 80rpx 40rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.empty-illus {
+  width: 180rpx;
+  height: 140rpx;
+  position: relative;
+  margin-bottom: 28rpx;
+}
+
+.paper {
+  position: absolute;
+  left: 30rpx;
+  top: 18rpx;
+  width: 110rpx;
+  height: 96rpx;
+  background: var(--card);
+  border-radius: 18rpx;
+  border: 2rpx solid var(--line);
+  transform: rotate(-6deg);
+}
+
+.paper-2 {
+  position: absolute;
+  left: 48rpx;
+  top: 34rpx;
+  width: 110rpx;
+  height: 96rpx;
+  background: var(--brand-50);
+  border-radius: 18rpx;
+  border: 2rpx solid var(--brand-100);
+  transform: rotate(5deg);
+}
+
+.line {
+  position: absolute;
+  height: 6rpx;
+  border-radius: 3rpx;
+  background: var(--brand-100);
+}
+
+.empty-title {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: center;
+}
+
+.empty-desc {
+  margin-top: 10rpx;
+  font-size: 23rpx;
+  color: var(--ink-3);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.empty-action {
+  margin-top: 28rpx;
+}

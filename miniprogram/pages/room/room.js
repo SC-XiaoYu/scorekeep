@@ -1,0 +1,1018 @@
+/* 房间内页：房号卡 / 玩家 / 对账窗口 / 记录 / 记账 / 撤回 / 结算 / 解散 */
+'use strict';
+
+const api = require('../../services/api');
+const store = require('../../services/room-store');
+const theme = require('../../services/theme');
+const presence = require('../../services/presence');
+const toast = require('../../utils/toast');
+const confirm = require('../../utils/confirm');
+const format = require('../../utils/format');
+const time = require('../../core/time');
+const money = require('../../core/money');
+const label = require('../../core/label');
+
+const MAX_AMOUNT = 999999;
+
+Page({
+  data: {
+    theme: 'light',
+    roomId: '',
+    phase: 'loading',
+    conn: 'on',
+    netTip: '',
+    room: null,
+    me: null,
+    members: [],
+    groups: [],
+    total: 0,
+    permissions: {},
+    statusTags: [],
+    settleModeText: '',
+    pendingText: [],
+    activeBatch: null,
+    batchRemainsText: '00:30',
+    batchUrgent: false,
+    latestUnit: null,
+    onlyMine: false,
+    hasMore: false,
+    targets: [],
+    // 记账
+    recordVisible: false,
+    recordMode: 'pay',
+    recordTarget: '',
+    recordAmount: 0,
+    recordDirection: 'credit',
+    recordPreview: '',
+    recordSubmitting: false,
+    recordEditId: '',
+    recordEditBatchId: '',
+    // 结算发起
+    settleVisible: false,
+    settlePriceText: '',
+    settlePlayers: [],
+    settleTotalText: '',
+    settleSubmitting: false,
+    // 结算结果
+    result: null,
+    resultPlayers: [],
+    resultTotalsText: '',
+    resultModeText: '',
+    shareTokens: null,
+    shareAnonymous: false,
+    posterVisible: false,
+    posterData: null,
+    // 弹窗
+    payerVisible: false,
+    payerRecord: null,
+    payerTitle: '待你确认',
+    payerContent: '',
+    revokeRespondVisible: false,
+    revokeRespondText: '',
+    revokeRespondId: '',
+    settleRespondVisible: false,
+    settleRespondText: '',
+    settleRespondId: '',
+    voteVisible: false,
+    voteText: '',
+    voteId: '',
+    voteRemains: '',
+    renewVisible: false,
+    renewText: '',
+    renewRemains: '',
+    unbalancedVisible: false,
+    unbalancedText: '',
+    dissolveCoolText: '',
+    settleProgressText: '',
+    // 弹层
+    qrVisible: false,
+    shareVisible: false
+  },
+
+  onLoad(query) {
+    const roomId = (query && query.roomId) || '';
+    if (!roomId) {
+      wx.reLaunch({ url: '/pages/home/home' });
+      return;
+    }
+    this.setData({ theme: theme.get(), roomId });
+    getApp().globalData.currentRoomId = roomId;
+    this.offTheme = theme.onChange((t) => this.setData({ theme: t }));
+    this.offStore = store.subscribe((st) => this.applyStore(st));
+    this._shown = {};
+    this._timeoutFired = {};
+    this._unbalancedShown = {};
+    this._closedHandled = false;
+    store.init(roomId).then(() => presence.start(roomId, false));
+    this._timer = setInterval(() => this.tick(), 1000);
+  },
+
+  onUnload() {
+    if (this.offTheme) this.offTheme();
+    if (this.offStore) this.offStore();
+    if (this._timer) clearInterval(this._timer);
+    presence.stop(true);
+    store.destroy();
+    try {
+      getApp().globalData.currentRoomId = null;
+    } catch (e) {
+      // ignore
+    }
+  },
+
+  onHide() {
+    presence.pageHide();
+  },
+
+  onShow() {
+    presence.pageShow();
+  },
+
+  // ── store → 页面
+  applyStore(st) {
+    if (st.phase === 'closed') {
+      this.handleClosed();
+      return;
+    }
+    const room = st.room;
+    this._members = st.members || [];
+    this._meOpenid = st.me ? st.me.openid : '';
+    const activeBatch = st.activeBatch;
+    const data = {
+      phase: st.phase,
+      conn: st.conn,
+      netTip:
+        st.conn === 'polling'
+          ? '网络不稳定，已切换为每 5 秒同步'
+          : st.conn === 'reconnecting'
+            ? '网络异常，正在重连'
+            : '',
+      room,
+      me: st.me,
+      members: st.members || [],
+      groups: st.groups || [],
+      total: st.recordCount || (st.records || []).length,
+      permissions: st.permissions || {},
+      statusTags: st.statusTags || [],
+      settleModeText: st.settleModeText || '',
+      pendingText: st.pendingText || [],
+      activeBatch,
+      latestUnit: st.latestUnit || null,
+      onlyMine: st.onlyMine,
+      hasMore: (st.records || []).length >= 50,
+      targets: (st.members || []).filter((m) => m.state === 'active' && m.openid !== (st.me && st.me.openid))
+    };
+    if (room && room.status === 'settling' && room.pending && room.pending.settlement) {
+      const s = room.pending.settlement;
+      data.settleProgressText = `已同意 ${(s.approvedOpenids || []).length} / ${(s.requiredOpenids || []).length}`;
+    }
+    this.setData(data);
+    this.tick();
+    this.handleModals(st);
+    this.handleBatchOutcome(st);
+    if (room && room.status === 'settled') this.loadResult(room.settledAt);
+    presence.setCollecting(!!activeBatch && activeBatch.status === 'collecting');
+  },
+
+  reload() {
+    store.init(this.data.roomId).then(() => presence.start(this.data.roomId, false));
+  },
+
+  handleClosed() {
+    if (this._closedHandled) return;
+    this._closedHandled = true;
+    toast.show('房间已解散');
+    setTimeout(() => wx.reLaunch({ url: '/pages/home/home' }), 600);
+  },
+
+  handleBatchOutcome(st) {
+    const prev = this._prevBatch;
+    this._prevBatch = st.activeBatch ? { id: st.activeBatch.batchId, status: st.activeBatch.status } : null;
+    if (!prev || prev.status !== 'collecting' || st.activeBatch) return;
+    const batch = (st.batches || []).find((b) => b.batchId === prev.id);
+    if (!batch) return;
+    if (batch.status === 'balanced') {
+      toast.show('本次对账账平，计分已生效');
+    } else if (
+      batch.status === 'cancelled' &&
+      batch.closeTrigger !== 'reinput' &&
+      batch.closeTrigger !== 'empty' &&
+      !this._unbalancedShown[prev.id]
+    ) {
+      this._unbalancedShown[prev.id] = true;
+      const n = (batch.entries || []).length;
+      this.setData({
+        unbalancedVisible: true,
+        unbalancedText: `本次对账未平：应收 ${batch.creditTotal} / 应付 ${batch.debitTotal} / 差额 ${Math.abs(
+          batch.diff
+        )}；本批 ${n} 笔已撤销，可重新输入。`
+      });
+    }
+  },
+
+  nameOf(openid) {
+    if (openid === this._meOpenid) return '我';
+    const m = (this._members || []).find((x) => x.openid === openid);
+    return m ? m.nickName : '玩家';
+  },
+
+  // ── 弹窗调度（每个请求只弹一次）
+  handleModals(st) {
+    const room = st.room;
+    if (!room) return;
+    const p = room.pending || {};
+
+    // 付款方确认（模态、不可关闭）
+    const charge = st.pendingCharge;
+    if (charge && room.status === 'playing') {
+      if (this._shown.payer !== charge._id) {
+        this._shown.payer = charge._id;
+        this.setData({
+          payerVisible: true,
+          payerRecord: charge,
+          payerContent: `${this.nameOf(charge.creatorOpenid)} 向你收取 ${charge.amount} 分，是否确认支付？`
+        });
+      }
+    } else if (this.data.payerVisible) {
+      this.setData({ payerVisible: false, payerRecord: null });
+      this._shown.payer = '';
+    }
+
+    // 撤回确认
+    const revoke = p.revoke;
+    const revokeNeedMe =
+      revoke &&
+      revoke.initiatorOpenid !== this._meOpenid &&
+      (revoke.requiredOpenids || []).indexOf(this._meOpenid) >= 0 &&
+      (revoke.approvedOpenids || []).indexOf(this._meOpenid) < 0;
+    if (revokeNeedMe && this._shown.revoke !== revoke.requestId) {
+      this._shown.revoke = revoke.requestId;
+      this.setData({
+        revokeRespondVisible: true,
+        revokeRespondId: revoke.requestId,
+        revokeRespondText: `${this.nameOf(revoke.initiatorOpenid)} 申请撤回「${revoke.unitLabel}」，是否同意？`
+      });
+    }
+
+    // 结算同意
+    const settle = p.settlement;
+    const settleNeedMe =
+      settle &&
+      (settle.requiredOpenids || []).indexOf(this._meOpenid) >= 0 &&
+      (settle.approvedOpenids || []).indexOf(this._meOpenid) < 0;
+    if (settleNeedMe && this._shown.settle !== settle.settlementId) {
+      this._shown.settle = settle.settlementId;
+      const amountLine =
+        room.settleMode === 'money' ? `按 ${format.price(settle.unitPriceCents)} 元/分换算。` : '只记分，不换算。';
+      this.setData({
+        settleRespondVisible: true,
+        settleRespondId: settle.settlementId,
+        settleRespondText: `${this.nameOf(settle.initiatorOpenid)} 发起结算。${amountLine}是否同意？`
+      });
+    }
+
+    // 解散投票
+    const dis = p.dissolve;
+    const voteNeedMe =
+      dis &&
+      dis.initiatorOpenid !== this._meOpenid &&
+      (dis.voters || []).indexOf(this._meOpenid) >= 0 &&
+      (dis.approvedOpenids || []).indexOf(this._meOpenid) < 0;
+    if (voteNeedMe && this._shown.vote !== dis.dissolveId) {
+      this._shown.vote = dis.dissolveId;
+      this.setData({
+        voteVisible: true,
+        voteId: dis.dissolveId,
+        voteText: '房主申请解散房间，是否同意？解散后实时数据清空且不可恢复。'
+      });
+    }
+
+    // 续期
+    const renew = p.renew;
+    const renewNeedMe =
+      room.renewState === 'pending' &&
+      renew &&
+      (renew.requiredOpenids || []).indexOf(this._meOpenid) >= 0 &&
+      (renew.approvedOpenids || []).indexOf(this._meOpenid) < 0;
+    if (renewNeedMe && this._shown.renew !== renew.deadlineAt) {
+      this._shown.renew = renew.deadlineAt;
+      this.setData({ renewVisible: true, renewText: '房间即将到期，是否续期？' });
+    }
+  },
+
+  tick() {
+    const offset = api.clockOffset();
+    const now = Date.now() + offset;
+    const patch = {};
+    const batch = this.data.activeBatch;
+    if (batch && batch.deadlineAt) {
+      const remain = time.remainMs(batch.deadlineAt, offset, Date.now());
+      patch.batchRemainsText = time.countdownText(remain);
+      patch.batchUrgent = remain <= 5000;
+      if (remain <= 0 && batch.status === 'collecting' && !this._timeoutFired[batch.batchId]) {
+        this._timeoutFired[batch.batchId] = true;
+        api
+          .call('batch.reconcile', { roomId: this.data.roomId, batchId: batch.batchId, trigger: 'timeout' })
+          .catch(() => {});
+      }
+    }
+    const room = this.data.room;
+    if (room) {
+      const p = room.pending || {};
+      if (p.settlement && p.settlement.settleExpiresAt) {
+        const remain = Math.max(0, p.settlement.settleExpiresAt - now);
+        const hours = Math.floor(remain / 3600000);
+        const mins = Math.floor((remain % 3600000) / 60000);
+        patch.settleRemainText = remain > 0 ? `剩余 ${hours} 小时 ${mins} 分` : '待超时处理';
+      }
+      if (p.dissolve && p.dissolve.deadlineAt) {
+        patch.voteRemains = time.countdownText(Math.max(0, p.dissolve.deadlineAt - now));
+      }
+      if (p.renew && p.renew.deadlineAt) {
+        patch.renewRemains = time.countdownText(Math.max(0, p.renew.deadlineAt - now));
+      }
+      if (room.ownerDissolveCooldownUntil && room.ownerDissolveCooldownUntil > now) {
+        patch.dissolveCoolText = `解散冷却中，剩余 ${Math.ceil((room.ownerDissolveCooldownUntil - now) / 60000)} 分钟`;
+      } else {
+        patch.dissolveCoolText = '';
+      }
+    }
+    if (Object.keys(patch).length) this.setData(patch);
+  },
+
+  // ── 结果
+  async loadResult(settledAt) {
+    if (this._resultAt === settledAt) return;
+    this._resultAt = settledAt;
+    try {
+      const r = await api.call('settle.result', { roomId: this.data.roomId });
+      const players = (r.players || []).map((p) => {
+        const amountCents = p.amountCents;
+        let amountText = '';
+        let amountClass = 'zero';
+        if (r.settleMode === 'money') {
+          if (amountCents > 0) {
+            amountText = `${format.yuan(amountCents)} 元 · 应收`;
+            amountClass = 'pos';
+          } else if (amountCents < 0) {
+            amountText = `${format.yuan(-amountCents)} 元 · 应付`;
+            amountClass = 'neg';
+          } else {
+            amountText = '0 元';
+          }
+        }
+        return Object.assign({}, p, {
+          scoreText: format.score(p.netScore),
+          scoreClass: format.scoreClass(p.netScore),
+          amountText,
+          amountClass,
+          avatarColor: format.avatarColor(p.openid || p.nickName),
+          avatarText: format.avatarText(p.nickName),
+          isMe: p.openid === this._meOpenid
+        });
+      });
+      const totalsText =
+        r.settleMode === 'money'
+          ? `应收合计 ${format.yuan(r.totals.creditCents)} 元 = 应付合计 ${format.yuan(r.totals.debitCents)} 元`
+          : '净分合计 0';
+      this.setData({
+        result: r,
+        resultPlayers: players,
+        resultTotalsText: totalsText,
+        resultModeText: r.settleMode === 'money' ? `按每分 ${format.price(r.unitPriceCents)} 元换算` : '只记分 · 不换算',
+        shareTokens: r.shareTokens || null
+      });
+    } catch (e) {
+      // 结果加载失败不阻断页面，保留 Room 视图
+    }
+  },
+
+  buildPosterData() {
+    const r = this.data.result;
+    if (!r) return null;
+    const anon = this.data.shareAnonymous;
+    const players = this.data.resultPlayers.map((p, i) => ({
+      label: anon ? `玩家 ${i + 1}` : p.nickName,
+      netScore: p.netScore,
+      amountCents: p.amountCents,
+      isMvp: p.isMvp
+    }));
+    return {
+      roomCode: r.roomCode,
+      settledAt: r.settledAt,
+      settleMode: r.settleMode,
+      unitPriceCents: r.unitPriceCents,
+      players,
+      totals: r.totals
+    };
+  },
+
+  // ── 记账
+  openRecord() {
+    if (this.data.room && this.data.room.status !== 'playing') {
+      toast.show('房间当前不可记账');
+      return;
+    }
+    if (!this.data.permissions.canRecord) {
+      toast.show('房间当前不可记账');
+      return;
+    }
+    this.setData({
+      recordVisible: true,
+      recordMode: 'pay',
+      recordTarget: '',
+      recordAmount: 0,
+      recordDirection: 'credit',
+      recordPreview: '我 付 — 0 分 · 提交即生效',
+      recordEditId: '',
+      recordEditBatchId: ''
+    });
+  },
+
+  openEditBatch() {
+    const batch = this.data.activeBatch;
+    if (!batch) return;
+    const mine = (batch.entries || []).find((e) => e.openid === this._meOpenid);
+    if (!mine) return;
+    this.setData({
+      recordVisible: true,
+      recordMode: 'unspecified',
+      recordTarget: '',
+      recordAmount: mine.amount,
+      recordDirection: mine.direction,
+      recordEditId: mine.recordId,
+      recordEditBatchId: batch.batchId
+    });
+    this.updatePreview();
+  },
+
+  closeRecord() {
+    if (this.data.recordSubmitting) return;
+    if (this.data.recordAmount > 0 || this.data.recordTarget) {
+      confirm.confirmAlways({ title: '放弃本次记账？', content: '已填写的内容不会保存。', confirmText: '放弃', cancelText: '继续填写' }).then((ok) => {
+        if (ok) this.setData({ recordVisible: false });
+      });
+      return;
+    }
+    this.setData({ recordVisible: false });
+  },
+
+  setRecordMode(e) {
+    const mode = e.currentTarget.dataset.mode;
+    this.setData({ recordMode: mode, recordTarget: '' }, () => this.updatePreview());
+  },
+
+  setDirection(e) {
+    this.setData({ recordDirection: e.currentTarget.dataset.dir }, () => this.updatePreview());
+  },
+
+  pickTarget(e) {
+    this.setData({ recordTarget: e.currentTarget.dataset.openid }, () => this.updatePreview());
+  },
+
+  onRecordAmount(e) {
+    this.setData({ recordAmount: e.detail.value }, () => this.updatePreview());
+  },
+
+  updatePreview() {
+    const { recordMode, recordTarget, recordAmount, recordDirection } = this.data;
+    const amount = Number(recordAmount) || 0;
+    const name = recordTarget ? this.nameOf(recordTarget) : '—';
+    let preview = '';
+    if (recordMode === 'pay') preview = `我 付 ${name} ${amount} 分 · 提交即生效`;
+    else if (recordMode === 'charge') preview = `我 收 ${name} ${amount} 分 · 等待对方确认`;
+    else preview = `我 ${recordDirection === 'credit' ? '应收' : '应付'} ${amount} 分 · 进入本次对账`;
+    this.setData({ recordPreview: preview });
+  },
+
+  async submitRecord() {
+    if (this.data.recordSubmitting) return;
+    const { recordMode, recordTarget, recordAmount, recordDirection, recordEditId } = this.data;
+    const amount = Number(recordAmount) || 0;
+    if (recordMode !== 'unspecified' && !recordTarget) {
+      toast.show(recordMode === 'pay' ? '请选择收款方' : '请选择付款方');
+      return;
+    }
+    if (!amount || amount < 1) {
+      toast.show('请输入积分');
+      return;
+    }
+    if (amount > MAX_AMOUNT) {
+      toast.show('积分需不超过 999999');
+      return;
+    }
+    const name = this.nameOf(recordTarget);
+    let confirmText = '';
+    if (recordMode === 'pay') confirmText = `确认向 ${name} 支付 ${amount} 分？`;
+    else if (recordMode === 'charge') confirmText = `确认向 ${name} 收取 ${amount} 分？`;
+    else confirmText = `确认本次${recordDirection === 'credit' ? '应收' : '应付'} ${amount} 分？`;
+    if (recordMode !== 'unspecified' || !recordEditId) {
+      const ok = await confirm.confirmSubmit('确认记账', confirmText);
+      if (!ok) return;
+    }
+
+    this.setData({ recordSubmitting: true });
+    try {
+      if (recordMode === 'pay') {
+        await api.call('record.pay', { roomId: this.data.roomId, toOpenid: recordTarget, amount });
+        toast.success('已支付并生效');
+      } else if (recordMode === 'charge') {
+        await api.call('record.chargeCreate', { roomId: this.data.roomId, fromOpenid: recordTarget, amount });
+        toast.show('已发起收取，等待对方确认');
+      } else {
+        const payload = { roomId: this.data.roomId, direction: recordDirection, amount };
+        if (recordEditId) payload.replaceRecordId = recordEditId;
+        await api.call('record.unspecifiedSubmit', payload);
+        toast.show(recordEditId ? '已修改本次输入' : '已发起对账，30 秒内可继续输入');
+      }
+      this.setData({ recordVisible: false, recordSubmitting: false });
+      await store.refresh();
+    } catch (e) {
+      this.setData({ recordSubmitting: false });
+      toast.error(e);
+      if (e && e.code === 'ERR_BATCH_ALREADY_INPUT') {
+        this.setData({ recordVisible: false });
+      }
+    }
+  },
+
+  // ── 记录
+  toggleOnlyMine() {
+    store.setOnlyMine(!this.data.onlyMine);
+  },
+
+  loadMoreRecords() {
+    store.loadMore();
+  },
+
+  onRecordTap(e) {
+    const record = e.detail && e.detail.record;
+    if (!record) return;
+    const lines = [`${record.mainText}`, `时间：${record.timeText}`, `状态：${record.statusText}`];
+    if (record.sourceText) lines.push(record.sourceText);
+    wx.showModal({ title: '记录明细', content: lines.join('\n'), showCancel: false, confirmText: '关闭' });
+  },
+
+  onRecordRevoke(e) {
+    const record = (e.detail && e.detail.record) || (e.currentTarget && e.currentTarget.dataset.record);
+    if (!record) return;
+    this.requestRevokeRecord(record);
+  },
+
+  async requestRevokeRecord(record) {
+    const ok = await confirm.confirmAlways({
+      title: '撤回这笔计分？',
+      content: `「${record.mainText}」\n需相关玩家确认，全部同意后才会回退净分。`,
+      confirmText: '发起撤回'
+    });
+    if (!ok) return;
+    try {
+      const out = await api.call('revoke.request', { roomId: this.data.roomId, targetType: 'record', targetId: record._id });
+      toast.show(out.autoPassed ? '已撤回，净分已回退' : '撤回请求已发出，等待相关玩家确认');
+      await store.refresh();
+    } catch (e) {
+      toast.error(e);
+    }
+  },
+
+  async requestRevokeBatch(e) {
+    const batchId = e.detail && e.detail.batchId;
+    if (!batchId) return;
+    const ok = await confirm.confirmAlways({
+      title: '撤回本批对账？',
+      content: '整批计分将回退，匹配作废。需所有净分受影响的玩家确认。',
+      confirmText: '发起撤回'
+    });
+    if (!ok) return;
+    try {
+      const out = await api.call('revoke.request', { roomId: this.data.roomId, targetType: 'batch', targetId: batchId });
+      toast.show(out.autoPassed ? '已撤回，净分已回退' : '撤回请求已发出，等待相关玩家确认');
+      await store.refresh();
+    } catch (e) {
+      toast.error(e);
+    }
+  },
+
+  async respondRevoke(accept) {
+    const id = this.data.revokeRespondId;
+    this.setData({ revokeRespondVisible: false });
+    if (!id) return;
+    try {
+      const out = await api.call('revoke.respond', { roomId: this.data.roomId, revokeId: id, accept });
+      toast.show(accept ? (out.status === 'passed' ? '已撤回，净分已回退' : '已同意，等待其他玩家') : '已拒绝本次撤回');
+      await store.refresh();
+    } catch (e) {
+      toast.error(e);
+    }
+  },
+
+  onChargeRespond(e) {
+    const record = e.detail && e.detail.record;
+    if (!record) return;
+    this.setData({
+      payerVisible: true,
+      payerRecord: record,
+      payerContent: `${this.nameOf(record.creatorOpenid)} 向你收取 ${record.amount} 分，是否确认支付？`
+    });
+  },
+
+  async respondPayer(accept) {
+    const record = this.data.payerRecord;
+    this.setData({ payerVisible: false, payerRecord: null });
+    if (!record) return;
+    try {
+      await api.call('record.chargeRespond', { roomId: this.data.roomId, recordId: record._id, accept });
+      toast.show(accept ? '已确认支付' : '已拒绝本次收取');
+      await store.refresh();
+    } catch (e) {
+      toast.error(e);
+    }
+  },
+
+  async cancelCharge(e) {
+    const record = e.detail && e.detail.record;
+    if (!record) return;
+    const ok = await confirm.confirmAlways({ title: '取消本次收取？', content: '取消后对方无需处理，净分不变。', confirmText: '取消请求' });
+    if (!ok) return;
+    try {
+      await api.call('record.chargeCancel', { roomId: this.data.roomId, recordId: record._id });
+      toast.show('已取消本次收取');
+      await store.refresh();
+    } catch (e2) {
+      toast.error(e2);
+    }
+  },
+
+  // ── 对账窗口
+  async onNoWin() {
+    const batch = this.data.activeBatch;
+    if (!batch) return;
+    const mine = (batch.entries || []).find((e) => e.openid === this._meOpenid);
+    if (mine) {
+      const ok = await confirm.confirmAlways({
+        title: '标记无输赢',
+        content: '将清除你的本次输入，确定无输赢？',
+        confirmText: '确定'
+      });
+      if (!ok) return;
+    }
+    try {
+      await api.call('record.noWin', { roomId: this.data.roomId, batchId: batch.batchId });
+      toast.show('已标记本人本次无输赢');
+      await store.refresh();
+    } catch (e) {
+      toast.error(e);
+    }
+  },
+
+  async onReinput() {
+    const batch = this.data.activeBatch;
+    if (!batch) return;
+    const ok = await confirm.confirmAlways({
+      title: '取消本次对账？',
+      content: '所有人已输入的内容将清空，不影响净分。',
+      confirmText: '重新输入'
+    });
+    if (!ok) return;
+    try {
+      await api.call('batch.reinput', { roomId: this.data.roomId, batchId: batch.batchId });
+      toast.show('已取消本次对账，请重新输入');
+      await store.refresh();
+    } catch (e) {
+      toast.error(e);
+    }
+  },
+
+  async onReconcileNow() {
+    const batch = this.data.activeBatch;
+    if (!batch) return;
+    try {
+      this.setData({ 'activeBatch.status': 'reconciling' });
+      const out = await api.call('batch.reconcile', { roomId: this.data.roomId, batchId: batch.batchId, trigger: 'manual' });
+      if (out && out.result === 'balanced') toast.show('本次对账账平，计分已生效');
+      await store.refresh();
+    } catch (e) {
+      toast.error(e);
+      await store.refresh();
+    }
+  },
+
+  async onWithdrawInput() {
+    const batch = this.data.activeBatch;
+    if (!batch) return;
+    try {
+      await api.call('record.unspecifiedWithdraw', { roomId: this.data.roomId, batchId: batch.batchId });
+      toast.show('已撤回本次输入');
+      await store.refresh();
+    } catch (e) {
+      toast.error(e);
+    }
+  },
+
+  // ── 结算
+  openSettle() {
+    if (!this.data.room) return;
+    const priceText = this.data.room.unitPriceCents ? format.price(this.data.room.unitPriceCents) : '';
+    this.setData({ settleVisible: true, settlePriceText: priceText }, () => this.refreshSettlePreview());
+  },
+
+  closeSettle() {
+    if (this.data.settleSubmitting) return;
+    this.setData({ settleVisible: false });
+  },
+
+  onSettlePrice(e) {
+    this.setData({ settlePriceText: String(e.detail.value || '').replace(/[^\d.]/g, '') }, () => this.refreshSettlePreview());
+  },
+
+  currentPriceCents() {
+    if (!this.data.room || this.data.room.settleMode !== 'money') return null;
+    const parsed = money.parsePriceToCents(this.data.settlePriceText);
+    return parsed.ok ? parsed.cents : null;
+  },
+
+  refreshSettlePreview() {
+    const room = this.data.room;
+    if (!room) return;
+    const price = this.currentPriceCents();
+    const players = (this.data.members || [])
+      .slice()
+      .sort((a, b) => b.netScore - a.netScore)
+      .map((m) => {
+        const cents = room.settleMode === 'money' && price ? money.amountCents(m.netScore, price) : null;
+        return {
+          openid: m.openid,
+          nickName: m.nickName,
+          netScore: m.netScore,
+          scoreText: format.score(m.netScore),
+          scoreClass: format.scoreClass(m.netScore),
+          amountText: cents === null ? '' : `${format.yuan(Math.abs(cents))} 元`,
+          amountClass: cents === null ? '' : cents > 0 ? 'pos' : cents < 0 ? 'neg' : 'zero',
+          avatarColor: m.avatarColor,
+          avatarText: m.avatarText
+        };
+      });
+    let totalText = '净分合计 0';
+    if (room.settleMode === 'money' && price) {
+      const totals = money.totalsOf(this.data.members, price);
+      totalText = `应收合计 ${format.yuan(totals.creditCents)} 元 = 应付合计 ${format.yuan(totals.debitCents)} 元`;
+    }
+    this.setData({ settlePlayers: players, settleTotalText: totalText });
+  },
+
+  async submitSettle() {
+    if (this.data.settleSubmitting) return;
+    const room = this.data.room;
+    let unitPriceCents = null;
+    if (room.settleMode === 'money') {
+      const parsed = money.parsePriceToCents(this.data.settlePriceText);
+      if (!parsed.ok) {
+        toast.show(parsed.code === 'ERR_PRICE_REQUIRED' ? '请输入每分对应金额' : '金额格式不正确');
+        return;
+      }
+      unitPriceCents = parsed.cents;
+    }
+    this.setData({ settleSubmitting: true });
+    try {
+      const out = await api.call('settle.request', { roomId: this.data.roomId, unitPriceCents });
+      this.setData({ settleVisible: false, settleSubmitting: false });
+      if (out.autoPassed) {
+        toast.show('结算已生效');
+      } else {
+        toast.show('已发起结算，等待其他玩家确认');
+      }
+      await store.refresh();
+    } catch (e) {
+      this.setData({ settleSubmitting: false });
+      toast.error(e);
+    }
+  },
+
+  async respondSettle(accept) {
+    const id = this.data.settleRespondId;
+    this.setData({ settleRespondVisible: false });
+    if (!id) return;
+    try {
+      const out = await api.call('settle.respond', { roomId: this.data.roomId, settlementId: id, accept });
+      toast.show(accept ? (out.status === 'passed' ? '结算已生效' : '已同意，等待其他玩家') : '已拒绝本次结算');
+      await store.refresh();
+    } catch (e) {
+      toast.error(e);
+    }
+  },
+
+  // ── 解散 / 续期
+  async onDissolve() {
+    const room = this.data.room;
+    if (!room) return;
+    if (!this.data.permissions.canDissolve) {
+      if (this.data.dissolveCoolText) toast.show(this.data.dissolveCoolText);
+      else toast.show('当前不可解散房间');
+      return;
+    }
+    const settled = room.status === 'settled';
+    const ok = await confirm.confirmAlways({
+      title: '解散房间',
+      content: settled
+        ? '解散后房间实时数据清空，历史快照仍保留 7 天。'
+        : `解散后实时数据清空且不可恢复。需当前在线玩家全票同意（在线 ${this.data.members.filter((m) => m.online).length} 人）。`,
+      confirmText: settled ? '确认解散' : '发起投票',
+      danger: true
+    });
+    if (!ok) return;
+    try {
+      const out = await api.call('room.dissolveRequest', { roomId: this.data.roomId });
+      if (out.autoPassed) {
+        toast.show(settled ? '房间已解散，历史快照保留 7 天' : '房间已解散');
+        presence.stop(false);
+        setTimeout(() => wx.reLaunch({ url: '/pages/home/home' }), 600);
+      } else {
+        toast.show('解散申请已发出，等待在线玩家确认');
+        await store.refresh();
+      }
+    } catch (e) {
+      toast.error(e);
+    }
+  },
+
+  async respondVote(accept) {
+    const id = this.data.voteId;
+    this.setData({ voteVisible: false });
+    if (!id) return;
+    try {
+      const out = await api.call('room.dissolveRespond', { roomId: this.data.roomId, dissolveId: id, accept });
+      if (out.dissolved) {
+        toast.show('房间已解散');
+        presence.stop(false);
+        setTimeout(() => wx.reLaunch({ url: '/pages/home/home' }), 600);
+      } else {
+        toast.show(accept ? '已同意，等待其他玩家' : '已拒绝，本次解散失败');
+        await store.refresh();
+      }
+    } catch (e) {
+      toast.error(e);
+    }
+  },
+
+  async respondRenew(accept) {
+    this.setData({ renewVisible: false });
+    try {
+      const out = await api.call('room.renewRespond', { roomId: this.data.roomId, accept });
+      toast.show(out.status === 'passed' ? '房间已续期' : out.status === 'failed' ? '续期未通过，房间将于到期时解散' : '已提交续期确认');
+      await store.refresh();
+    } catch (e) {
+      toast.error(e);
+    }
+  },
+
+  // ── 房号 / 分享 / 退出
+  copyCode() {
+    const code = this.data.room && this.data.room.code;
+    if (!code) return;
+    wx.setClipboardData({ data: String(code), success: () => toast.show('房间号已复制') });
+  },
+
+  showQr() {
+    this.setData({ qrVisible: true });
+  },
+
+  closeQr() {
+    this.setData({ qrVisible: false });
+  },
+
+  showShare() {
+    if (this.data.result) this.setData({ shareVisible: true });
+    else this.setData({ qrVisible: true });
+  },
+
+  closeShare() {
+    this.setData({ shareVisible: false });
+  },
+
+  toggleShareAnonymous(e) {
+    this.setData({ shareAnonymous: !!e.detail.value });
+  },
+
+  openPoster() {
+    const data = this.buildPosterData();
+    if (!data) return;
+    this.setData({ shareVisible: false, posterVisible: true, posterData: data });
+  },
+
+  closePoster() {
+    this.setData({ posterVisible: false });
+  },
+
+  onPosterSaved() {
+    toast.show('海报已保存');
+  },
+
+  onPosterFailed(e) {
+    toast.show((e.detail && e.detail.message) || '海报生成失败，请重试');
+  },
+
+  goHistory() {
+    wx.navigateTo({ url: `/pages/history/history?roomId=${this.data.roomId}` });
+  },
+
+  onBack() {
+    const room = this.data.room;
+    if (room && room.status !== 'settled' && !this.data._closed) {
+      confirm
+        .confirmAlways({
+          title: '离开房间？',
+          content: '离开不退出成员身份，房号与净分保留，可随时回来。',
+          confirmText: '离开',
+          cancelText: '继续记账'
+        })
+        .then((ok) => {
+          if (!ok) return;
+          presence.stop(true);
+          wx.navigateBack({ fail: () => wx.reLaunch({ url: '/pages/home/home' }) });
+        });
+      return;
+    }
+    presence.stop(true);
+    wx.navigateBack({ fail: () => wx.reLaunch({ url: '/pages/home/home' }) });
+  },
+
+  async exitRoom() {
+    const ok = await confirm.confirmAlways({
+      title: '退出房间？',
+      content: '退出后净分保留，但会取消你待确认的收取与本次对账输入。',
+      confirmText: '退出',
+      danger: true
+    });
+    if (!ok) return;
+    try {
+      await api.call('room.exit', { roomId: this.data.roomId });
+      presence.stop(false);
+      toast.show('已退出房间');
+      setTimeout(() => wx.reLaunch({ url: '/pages/home/home' }), 500);
+    } catch (e) {
+      toast.error(e);
+    }
+  },
+
+  openNotice() {
+    wx.navigateTo({ url: '/pages/disclaimer/disclaimer?mode=read' });
+  },
+
+  goMe() {
+    wx.navigateTo({ url: '/pages/me/me' });
+  },
+
+  closeUnbalanced() {
+    this.setData({ unbalancedVisible: false });
+  },
+
+  payerConfirm() {
+    this.respondPayer(true);
+  },
+  payerReject() {
+    this.respondPayer(false);
+  },
+  revokeAgree() {
+    this.respondRevoke(true);
+  },
+  revokeReject() {
+    this.respondRevoke(false);
+  },
+  settleAgree() {
+    this.respondSettle(true);
+  },
+  settleReject() {
+    this.respondSettle(false);
+  },
+  voteAgree() {
+    this.respondVote(true);
+  },
+  voteReject() {
+    this.respondVote(false);
+  },
+  renewAgree() {
+    this.respondRenew(true);
+  },
+  renewReject() {
+    this.respondRenew(false);
+  },
+
+  finish() {
+    presence.stop(false);
+    wx.reLaunch({ url: '/pages/home/home' });
+  },
+
+  noop() {},
+
+  onShareAppMessage() {
+    const room = this.data.room;
+    if (this.data.result && this.data.shareTokens) {
+      const token = this.data.shareAnonymous ? this.data.shareTokens.anonymous : this.data.shareTokens.named;
+      return { title: '小牌本 · 结算报表', path: `/pages/history/history?t=${token}` };
+    }
+    if (room) {
+      return { title: `一起记账：房间 ${room.code}`, path: `/pages/launch/launch?code=${room.code}` };
+    }
+    return { title: '小牌本 · 简约打牌记账', path: '/pages/launch/launch' };
+  }
+});

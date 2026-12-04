@@ -1,0 +1,78 @@
+<view class="page theme-{{theme}}">
+  <view class="home-head">
+    <view class="user" bindtap="goMe">
+      <view class="avatar" style="background:{{avatarColor}};">
+        <image wx:if="{{user.avatarFileID}}" class="avatar-img" src="{{user.avatarFileID}}" mode="aspectFill"></image>
+        <text wx:else>{{avatarText}}</text>
+      </view>
+      <text class="nick ellipsis">{{user.nickName || '微信用户'}}</text>
+    </view>
+  </view>
+
+  <view class="page-pad">
+    <view class="brand-block">
+      <view class="brand-title">小牌本</view>
+      <view class="brand-sub">简约打牌记账</view>
+    </view>
+
+    <button class="btn btn-primary create-btn" bindtap="openCreate">
+      <text class="plus">＋</text>
+      <text>创建房间</text>
+    </button>
+
+    <view class="join-card card">
+      <view class="join-label">输入房间号</view>
+      <view class="join-row">
+        <input
+          class="join-input num"
+          type="number"
+          maxlength="6"
+          placeholder="6 位数字"
+          placeholder-class="placeholder"
+          value="{{joinCode}}"
+          bindinput="onCodeInput"
+        />
+        <button class="btn {{canJoin ? 'btn-primary' : 'btn-soft'}} join-btn" disabled="{{!canJoin || joining}}" loading="{{joining}}" bindtap="join">加入房间</button>
+      </view>
+    </view>
+
+    <button class="btn btn-ghost scan-btn" bindtap="scan">扫码加入房间</button>
+
+    <view class="home-foot">
+      <text class="link-muted" bindtap="openNotice">《用户须知》</text>
+    </view>
+  </view>
+
+  <sheet visible="{{createVisible}}" title="创建房间" subtitle="生成后可通过房间号 / 二维码 / 分享链接邀请" bind:close="closeCreate">
+    <view class="mode-list">
+      <view class="mode-item {{settleMode === 'score' ? 'active' : ''}}" data-mode="score" bindtap="pickMode">
+        <view class="mode-main">
+          <text class="mode-title">只记分（不换算）</text>
+          <text class="mode-desc">只记录分数，不换算金额</text>
+        </view>
+        <view class="radio-dot"><view wx:if="{{settleMode === 'score'}}" class="radio-dot-inner"></view></view>
+      </view>
+      <view class="mode-item {{settleMode === 'money' ? 'active' : ''}}" data-mode="money" bindtap="pickMode">
+        <view class="mode-main">
+          <text class="mode-title">按分换算</text>
+          <text class="mode-desc">结算时按单价换算金额</text>
+        </view>
+        <view class="radio-dot"><view wx:if="{{settleMode === 'money'}}" class="radio-dot-inner"></view></view>
+      </view>
+    </view>
+
+    <view wx:if="{{settleMode === 'money'}}" class="price-box">
+      <view class="form-label">每分对应金额</view>
+      <view class="field">
+        <input class="input" type="digit" placeholder="例如 5" placeholder-class="placeholder" value="{{priceText}}" bindinput="onPriceInput" />
+        <text class="tiny">元 / 分</text>
+      </view>
+      <text class="inline-tip">保留至多 2 位小数，必须大于 0</text>
+    </view>
+
+    <view slot="footer" class="sheet-actions">
+      <button class="btn btn-ghost" bindtap="closeCreate">取消</button>
+      <button class="btn {{canCreate ? 'btn-primary' : 'btn-soft'}}" disabled="{{!canCreate || creating}}" loading="{{creating}}" bindtap="create">创建</button>
+    </view>
+  </sheet>
+</view>

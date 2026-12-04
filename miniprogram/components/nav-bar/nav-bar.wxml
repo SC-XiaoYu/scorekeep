@@ -1,0 +1,11 @@
+<view class="nav" style="padding-top:{{statusBarHeight}}px;">
+  <view class="nav-inner" style="height:{{navHeight}}px;">
+    <view class="nav-left">
+      <view wx:if="{{showBack}}" class="nav-back" bindtap="onBack" hover-class="nav-hover">
+        <view class="chev"></view>
+      </view>
+    </view>
+    <view class="nav-title">{{title}}</view>
+    <view class="nav-right"><slot name="right"></slot></view>
+  </view>
+</view>

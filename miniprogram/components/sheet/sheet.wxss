@@ -1,0 +1,99 @@
+.sheet-mask {
+  position: fixed;
+  inset: 0;
+  background: var(--mask);
+  z-index: 90;
+  animation: mask-in 0.18s ease-out;
+}
+
+@keyframes mask-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 91;
+  background: var(--card);
+  border-radius: 48rpx 48rpx 0 0;
+  padding-bottom: calc(12rpx + env(safe-area-inset-bottom));
+  animation: sheet-up 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.sheet-grab {
+  width: 72rpx;
+  height: 8rpx;
+  border-radius: 4rpx;
+  background: var(--line);
+  margin: 16rpx auto 0;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 24rpx 40rpx 12rpx;
+}
+
+.sheet-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.sheet-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.sheet-sub {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: var(--ink-3);
+  line-height: 1.5;
+}
+
+.sheet-close {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  background: var(--line-2);
+  color: var(--ink-2);
+  font-size: 36rpx;
+  line-height: 52rpx;
+  text-align: center;
+  margin-left: 20rpx;
+  flex-shrink: 0;
+}
+
+.close-hover {
+  opacity: 0.7;
+}
+
+.sheet-body {
+  padding: 8rpx 40rpx 0;
+  box-sizing: border-box;
+}
+
+.sheet-foot {
+  padding: 16rpx 40rpx 12rpx;
+}

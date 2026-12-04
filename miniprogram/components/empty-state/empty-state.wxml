@@ -1,0 +1,12 @@
+<view class="empty-wrap">
+  <view class="empty-illus">
+    <view class="paper"></view>
+    <view class="paper-2"></view>
+    <view class="line" style="width:64rpx;left:74rpx;top:58rpx;"></view>
+    <view class="line" style="width:44rpx;left:74rpx;top:78rpx;"></view>
+    <view class="line" style="width:54rpx;left:74rpx;top:98rpx;"></view>
+  </view>
+  <view class="empty-title">{{title}}</view>
+  <view wx:if="{{desc}}" class="empty-desc">{{desc}}</view>
+  <button wx:if="{{actionText}}" class="btn btn-soft btn-sm empty-action" bindtap="onAction">{{actionText}}</button>
+</view>

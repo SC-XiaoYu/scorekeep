@@ -1,0 +1,9 @@
+<view wx:if="{{visible}}" class="poster-mask" catchtap="close" catchtouchmove="noop"></view>
+<view wx:if="{{visible}}" class="poster-wrap">
+  <canvas type="2d" id="poster" class="poster-canvas" style="width:{{canvasW}}px;height:{{canvasH}}px;"></canvas>
+  <view class="poster-actions">
+    <button class="btn btn-ghost poster-btn" bindtap="close">关闭</button>
+    <button class="btn btn-soft poster-btn" bindtap="shareImage">分享图片</button>
+    <button class="btn btn-primary poster-btn" loading="{{saving}}" bindtap="save">保存相册</button>
+  </view>
+</view>

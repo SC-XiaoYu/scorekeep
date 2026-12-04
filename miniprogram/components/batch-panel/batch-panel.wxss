@@ -1,0 +1,124 @@
+.batch {
+  margin-top: 20rpx;
+  background: var(--card);
+  border: 3rpx solid var(--brand);
+  border-radius: 32rpx;
+  padding: 22rpx 26rpx 20rpx;
+  box-shadow: var(--shadow);
+}
+
+.bhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.btitle-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.breathe {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: var(--brand);
+  animation: breathe 1.4s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+.btitle {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.bcount {
+  font-size: 44rpx;
+  font-weight: 700;
+  color: var(--brand-700);
+}
+
+.bcount.urgent {
+  color: var(--neg);
+}
+
+.bstat {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: var(--ink-3);
+}
+
+.bpeople {
+  margin-top: 12rpx;
+}
+
+.bp {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 9rpx 0;
+}
+
+.bp-name {
+  font-size: 24rpx;
+  color: var(--ink);
+  max-width: 160rpx;
+}
+
+.bp-state {
+  flex: 1;
+  font-size: 22rpx;
+  color: var(--ink-3);
+  text-align: right;
+}
+
+.bp-input {
+  color: var(--pos);
+  font-weight: 600;
+}
+
+.bp-nowin {
+  color: var(--ink-3);
+}
+
+.bp-actions {
+  display: flex;
+  gap: 10rpx;
+  margin-left: 10rpx;
+}
+
+.bp-act {
+  font-size: 21rpx;
+  color: var(--brand-700);
+  background: var(--brand-50);
+  border-radius: 10rpx;
+  padding: 4rpx 10rpx;
+}
+
+.bbtns {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 16rpx;
+}
+
+.bbtn {
+  flex: 1;
+  padding: 0;
+}
+
+.bbtn-main {
+  flex: 1.4;
+}

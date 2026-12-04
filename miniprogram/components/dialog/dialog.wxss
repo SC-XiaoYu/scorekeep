@@ -1,0 +1,83 @@
+.dlg-mask {
+  position: fixed;
+  inset: 0;
+  background: var(--mask);
+  z-index: 100;
+}
+
+.dlg {
+  position: fixed;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  z-index: 101;
+  width: 600rpx;
+  background: var(--card);
+  border-radius: 40rpx;
+  padding: 44rpx 40rpx 28rpx;
+  animation: dlg-in 0.18s ease-out;
+}
+
+@keyframes dlg-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -46%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.dlg-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: center;
+}
+
+.dlg-content {
+  margin-top: 20rpx;
+  font-size: 27rpx;
+  line-height: 1.65;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.dlg-actions {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 40rpx;
+}
+
+.dlg-btn {
+  flex: 1;
+  height: 88rpx;
+  border-radius: 22rpx;
+  font-size: 29rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  line-height: 1;
+}
+
+.dlg-btn::after {
+  border: none;
+}
+
+.dlg-cancel {
+  background: var(--bg);
+  color: var(--ink-2);
+}
+
+.dlg-confirm {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.dlg-danger {
+  background: var(--danger);
+  color: #ffffff;
+}

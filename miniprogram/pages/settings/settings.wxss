@@ -1,0 +1,77 @@
+.page {
+  padding-bottom: calc(60rpx + env(safe-area-inset-bottom));
+}
+
+.group-title {
+  margin: 32rpx 8rpx 12rpx;
+  font-size: 23rpx;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+.card {
+  padding: 0 28rpx;
+}
+
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 100rpx;
+}
+
+.set-label {
+  font-size: 28rpx;
+  color: var(--ink);
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 0;
+  gap: 20rpx;
+}
+
+.contact-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: transparent;
+  border: none;
+  padding: 0;
+  min-height: 108rpx;
+  line-height: normal;
+  font-size: 28rpx;
+  color: var(--ink);
+  text-align: left;
+}
+
+.contact-btn::after {
+  border: none;
+}
+
+.email-row {
+  padding: 0 0 18rpx;
+}
+
+.arrow {
+  font-size: 34rpx;
+  color: var(--ink-3);
+}
+
+.row-right {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.row-hover {
+  opacity: 0.7;
+}
+
+.set-foot {
+  margin-top: 36rpx;
+  padding: 0 8rpx;
+  line-height: 1.7;
+}

@@ -1,0 +1,95 @@
+.rlist {
+  padding: 22rpx 28rpx 10rpx;
+}
+
+.rhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6rpx;
+}
+
+.rhead-left {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+}
+
+.rempty {
+  margin: 10rpx -28rpx 0;
+}
+
+.bgroup {
+  margin: 12rpx 0 6rpx;
+  border-radius: 18rpx;
+  background: var(--bg);
+  padding: 12rpx 16rpx;
+}
+
+.bhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8rpx;
+  border-bottom: 1rpx dashed var(--line);
+}
+
+.bhead-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.bhead-title {
+  font-size: 23rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.ract {
+  font-size: 22rpx;
+  padding: 8rpx 14rpx;
+  border-radius: 12rpx;
+  background: var(--card);
+  color: var(--ink-2);
+}
+
+.ract-danger {
+  color: var(--danger);
+}
+
+.brow {
+  padding: 10rpx 0;
+}
+
+.brow-main {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-wrap: wrap;
+}
+
+.brow-text {
+  font-size: 25rpx;
+  color: var(--ink);
+}
+
+.brow-meta {
+  margin-top: 2rpx;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-wrap: wrap;
+}
+
+.rsource {
+  font-size: 21rpx;
+  color: var(--ink-3);
+}
+
+.r-more {
+  text-align: center;
+  padding: 20rpx 0 14rpx;
+  font-size: 23rpx;
+  color: var(--ink-3);
+}

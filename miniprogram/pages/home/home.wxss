@@ -1,0 +1,154 @@
+.page {
+  min-height: 100vh;
+  padding-bottom: calc(60rpx + env(safe-area-inset-bottom));
+}
+
+.home-head {
+  padding: calc(32rpx + env(safe-area-inset-top)) 32rpx 0;
+}
+
+.user {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  max-width: 380rpx;
+}
+
+.nick {
+  font-size: 27rpx;
+  font-weight: 500;
+  color: var(--ink);
+  max-width: 280rpx;
+}
+
+.brand-block {
+  margin-top: 72rpx;
+}
+
+.brand-title {
+  font-size: 50rpx;
+  font-weight: 700;
+  letter-spacing: 4rpx;
+  color: var(--ink);
+}
+
+.brand-sub {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: var(--ink-3);
+  letter-spacing: 4rpx;
+}
+
+.create-btn {
+  margin-top: 64rpx;
+  height: 160rpx;
+  border-radius: 40rpx;
+  font-size: 34rpx;
+  flex-direction: row;
+  gap: 12rpx;
+  box-shadow: 0 16rpx 36rpx rgba(30, 138, 99, 0.22);
+}
+
+.plus {
+  font-size: 40rpx;
+  margin-top: -4rpx;
+}
+
+.join-card {
+  margin-top: 28rpx;
+}
+
+.join-label {
+  font-size: 24rpx;
+  color: var(--ink-2);
+  margin-bottom: 14rpx;
+}
+
+.join-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.join-input {
+  flex: 1;
+  height: 92rpx;
+  background: var(--bg);
+  border-radius: 20rpx;
+  padding: 0 24rpx;
+  font-size: 36rpx;
+  letter-spacing: 8rpx;
+  color: var(--ink);
+}
+
+.join-btn {
+  width: 220rpx;
+  flex-shrink: 0;
+  height: 92rpx;
+  font-size: 27rpx;
+  padding: 0;
+}
+
+.scan-btn {
+  margin-top: 24rpx;
+  height: 92rpx;
+  font-size: 27rpx;
+}
+
+.home-foot {
+  margin-top: 96rpx;
+  text-align: center;
+}
+
+/* 创建弹窗 */
+.mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.mode-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 26rpx 24rpx;
+  border-radius: 22rpx;
+  border: 2rpx solid var(--line);
+  background: var(--card);
+}
+
+.mode-item.active {
+  border-color: var(--brand);
+  background: var(--brand-50);
+}
+
+.mode-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.mode-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.mode-desc {
+  font-size: 22rpx;
+  color: var(--ink-3);
+}
+
+.price-box {
+  margin-top: 24rpx;
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 20rpx;
+  padding-bottom: 8rpx;
+}
+
+.sheet-actions .btn {
+  flex: 1;
+}

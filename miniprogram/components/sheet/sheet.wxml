@@ -1,0 +1,17 @@
+<view wx:if="{{visible}}" class="sheet-mask" bindtap="onMask" catchtouchmove="noop"></view>
+<view wx:if="{{visible}}" class="sheet" catchtap="noop">
+  <view class="sheet-grab"></view>
+  <view class="sheet-head">
+    <view class="sheet-titles">
+      <view class="sheet-title">{{title}}</view>
+      <view wx:if="{{subtitle}}" class="sheet-sub">{{subtitle}}</view>
+    </view>
+    <view class="sheet-close" bindtap="onClose" hover-class="close-hover">×</view>
+  </view>
+  <scroll-view scroll-y class="sheet-body" style="max-height:{{maxHeight}};">
+    <slot></slot>
+  </scroll-view>
+  <view class="sheet-foot">
+    <slot name="footer"></slot>
+  </view>
+</view>

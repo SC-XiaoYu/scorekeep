@@ -1,0 +1,39 @@
+<view class="page theme-{{theme}}">
+  <view class="d-head">
+    <view wx:if="{{mode === 'read'}}" class="d-back" bindtap="back">‹</view>
+    <view class="d-title">用户须知</view>
+    <view wx:if="{{notice.updatedAt}}" class="d-updated">更新于 {{notice.updatedAt}}</view>
+  </view>
+
+  <view class="page-pad">
+    <view class="stmt-card">
+      <text wx:for="{{notice.statements}}" wx:key="text" class="stmt">{{item.text}}</text>
+    </view>
+
+    <view class="expand">
+      <text class="expand-title">逐句说明</text>
+      <view wx:for="{{statements}}" wx:key="text" class="exp-item">
+        <view class="exp-head" bindtap="toggle" data-index="{{index}}">
+          <text class="exp-term">{{index + 1}}. {{item.text}}</text>
+          <text class="exp-arrow">{{item.open ? '−' : '+'}}</text>
+        </view>
+        <view wx:if="{{item.open}}" class="exp-body">
+          <text wx:for="{{item.expansions}}" wx:for-item="p" wx:key="*this" class="exp-p">{{p}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="chapters">
+      <view wx:for="{{notice.chapters}}" wx:key="title" class="chapter">
+        <view class="ch-title">{{item.title}}</view>
+        <text wx:for="{{item.paragraphs}}" wx:for-item="p" wx:key="*this" class="ch-p">{{p}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="d-foot">
+    <text wx:if="{{mode === 'force'}}" class="d-note">{{notice.footer}}</text>
+    <button wx:if="{{mode === 'force'}}" class="btn btn-primary btn-block" loading="{{agreeing}}" bindtap="agree">同意并继续</button>
+    <button wx:else class="btn btn-ghost btn-block" bindtap="back">返回</button>
+  </view>
+</view>

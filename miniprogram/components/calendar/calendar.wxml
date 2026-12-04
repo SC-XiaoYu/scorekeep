@@ -1,0 +1,29 @@
+<view class="cal card">
+  <view class="cal-head">
+    <view class="cal-arrow" bindtap="onPrev">‹</view>
+    <view class="cal-title">
+      <text class="cal-month">{{monthText}}</text>
+      <text class="cal-sum">本月 <text class="{{totalScoreClass}}">{{totalScoreText}}</text> 分 · {{totalRooms}} 场</text>
+    </view>
+    <view class="cal-arrow" bindtap="onNext">›</view>
+  </view>
+  <view class="cal-week">
+    <text wx:for="{{weekdays}}" wx:key="*this" class="cal-wd">{{item}}</text>
+  </view>
+  <view class="cal-grid">
+    <view
+      wx:for="{{cells}}"
+      wx:key="key"
+      class="cal-cell {{item.empty ? 'cal-empty' : ''}} {{item.isToday ? 'cal-today' : ''}} {{item.future ? 'cal-future' : ''}} {{item.hasData ? 'cal-has' : ''}}"
+      data-cell="{{item}}"
+      bindtap="onDay"
+    >
+      <text wx:if="{{!item.empty}}" class="cal-day">{{item.day}}</text>
+      <text wx:if="{{item.hasData}}" class="cal-score {{item.scoreClass}}">{{item.scoreText}}</text>
+      <view wx:if="{{item.hasData}}" class="cal-dot"></view>
+    </view>
+  </view>
+  <view class="cal-foot">
+    <text class="tiny">日净分为当日已结算房间的净分之和</text>
+  </view>
+</view>

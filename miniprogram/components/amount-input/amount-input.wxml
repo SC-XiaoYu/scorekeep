@@ -1,0 +1,12 @@
+<view class="amount">
+  <view class="amount-main">
+    <input class="amount-input num" type="number" value="{{text}}" placeholder="0" maxlength="6" bindinput="onInput" />
+    <text class="amount-unit">分</text>
+  </view>
+  <view class="quick">
+    <view class="qbtn" data-step="10" bindtap="onQuick" hover-class="qbtn-hover">+10</view>
+    <view class="qbtn" data-step="5" bindtap="onQuick" hover-class="qbtn-hover">+5</view>
+    <view class="qbtn" data-step="1" bindtap="onQuick" hover-class="qbtn-hover">+1</view>
+    <view class="qbtn qbtn-clear" bindtap="onClear" hover-class="qbtn-hover">清零</view>
+  </view>
+</view>

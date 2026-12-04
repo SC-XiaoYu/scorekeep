@@ -1,0 +1,51 @@
+<view class="rlist card">
+  <view class="rhead">
+    <view class="rhead-left">
+      <text class="section-title">记账记录</text>
+      <text class="tiny">共 {{total}} 笔</text>
+    </view>
+    <view class="chip {{onlyMine ? 'active' : ''}}" bindtap="onToggle">只看自己</view>
+  </view>
+
+  <view wx:if="{{groups.length === 0}}" class="rempty">
+    <empty-state title="{{emptyDesc}}" desc="每次记账都会同步给房间内所有人" />
+  </view>
+
+  <block wx:for="{{groups}}" wx:key="key">
+    <!-- 批次组：组头合计 + 整批撤回 -->
+    <view wx:if="{{item.type === 'batch'}}" class="bgroup">
+      <view class="bhead">
+        <view class="bhead-left">
+          <text class="bhead-title">{{item.title}}</text>
+          <text class="tiny">应收 {{item.creditTotal}} · 应付 {{item.debitTotal}}</text>
+        </view>
+        <view wx:if="{{item.canRevoke}}" class="ract ract-danger" catchtap="onRevokeBatch" data-batchid="{{item.batchId}}">撤回本批</view>
+      </view>
+      <view wx:for="{{item.records}}" wx:for-item="rec" wx:key="_id" class="brow" data-record="{{rec}}" catchtap="onRecordTap">
+        <view class="brow-main">
+          <text class="brow-text {{rec.strike ? 'strike' : ''}}">{{rec.mainText}}</text>
+          <text class="tag tag-{{rec.tone}}">{{rec.statusText}}</text>
+        </view>
+        <view class="brow-meta">
+          <text class="tiny">{{rec.timeText}}</text>
+          <text wx:if="{{rec.sourceText}}" class="rsource">{{rec.sourceText}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 单笔记录 -->
+    <record-item
+      wx:else
+      record="{{item.record}}"
+      showRevoke="{{item.record.canRevoke}}"
+      showRespond="{{item.record.needMyConfirm}}"
+      showCancel="{{item.record.canCancelCharge}}"
+      bind:tap="onRecordTap"
+      bind:revoke="onRevoke"
+      bind:respond="onRespond"
+      bind:cancel="onCancel"
+    />
+  </block>
+
+  <view wx:if="{{hasMore}}" class="r-more" bindtap="onLoadMore">加载更多</view>
+</view>

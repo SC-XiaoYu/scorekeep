@@ -1,0 +1,34 @@
+<view class="page theme-{{theme}}">
+  <nav-bar title="当日房间" bind:back="onBack"></nav-bar>
+
+  <view class="page-pad">
+    <view class="day-head">
+      <view class="day-title">{{title || date}}</view>
+      <view class="tiny">仅统计已结算房间</view>
+    </view>
+
+    <empty-state wx:if="{{!loading && list.length === 0}}" title="当日无结算记录" desc="回到统计选择其他日期" />
+
+    <view
+      wx:for="{{list}}"
+      wx:key="roomId"
+      class="drow card"
+      data-roomid="{{item.roomId}}"
+      bindtap="open"
+      hover-class="row-hover"
+    >
+      <view class="drow-top">
+        <text class="drow-code num">{{item.roomCode}}</text>
+        <text class="drow-score num {{item.scoreClass}}">{{item.scoreText}}</text>
+      </view>
+      <view class="drow-mid">
+        <text class="tiny">{{item.timeText}} · {{item.playerCount}} 人</text>
+        <text class="tiny">{{item.modeText}}</text>
+      </view>
+      <view class="drow-bot">
+        <text wx:if="{{item.detailAvailable}}" class="link">查看明细 ›</text>
+        <text wx:else class="tiny">明细已过期（仅保留 7 天）</text>
+      </view>
+    </view>
+  </view>
+</view>

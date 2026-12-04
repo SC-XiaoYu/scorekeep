@@ -1,0 +1,40 @@
+/* 浅色设计令牌（开发文档 7.8 / UI 方案 4.1） */
+page,
+.theme-light {
+  --brand: #1e8a63;
+  --brand-700: #17714f;
+  --brand-50: #eaf6f0;
+  --brand-100: #d5ede2;
+  --ink: #152220;
+  --ink-2: #4e5d58;
+  --ink-3: #8b9a95;
+  --bg: #f6f8f7;
+  --card: #ffffff;
+  --line: #e9edeb;
+  --line-2: #f2f5f3;
+  --pos: #12855d;
+  --neg: #d2524e;
+  --warn: #b0771f;
+  --warn-bg: #fbf3e3;
+  --danger: #c74848;
+  --danger-bg: #fbecec;
+  --mask: rgba(13, 24, 20, 0.42);
+  --shadow: 0 6rpx 24rpx rgba(21, 34, 32, 0.06);
+
+  /* 间距阶梯 4/8/10/12/14/16/20/24/30（px → rpx ×2） */
+  --sp-1: 8rpx;
+  --sp-2: 16rpx;
+  --sp-3: 20rpx;
+  --sp-4: 24rpx;
+  --sp-5: 28rpx;
+  --sp-6: 32rpx;
+  --sp-7: 40rpx;
+  --sp-8: 48rpx;
+  --sp-9: 60rpx;
+
+  --radius-card: 36rpx;
+  --radius-btn: 24rpx;
+  --radius-sheet: 48rpx;
+  --radius-sm: 24rpx;
+  --radius-chip: 12rpx;
+}

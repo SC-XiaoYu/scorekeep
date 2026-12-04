@@ -1,0 +1,59 @@
+.me-head {
+  margin-top: 20rpx;
+  display: flex;
+  align-items: center;
+  gap: 22rpx;
+  padding: 30rpx 28rpx;
+}
+
+.me-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.me-name {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.me-sub {
+  margin-top: 6rpx;
+  font-size: 23rpx;
+  color: var(--ink-3);
+}
+
+.menu {
+  margin-top: 24rpx;
+  padding: 0 28rpx;
+}
+
+.menu-text {
+  flex: 1;
+  font-size: 28rpx;
+  color: var(--ink);
+}
+
+.menu-arrow {
+  font-size: 36rpx;
+  color: var(--ink-3);
+  margin-left: 10rpx;
+}
+
+.menu-right {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.row-hover {
+  opacity: 0.7;
+}
+
+.me-foot {
+  margin-top: 48rpx;
+  text-align: center;
+}

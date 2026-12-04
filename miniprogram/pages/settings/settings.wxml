@@ -1,0 +1,67 @@
+<view class="page theme-{{theme}}">
+  <nav-bar title="系统设置" bind:back="onBack"></nav-bar>
+
+  <view class="page-pad">
+    <view class="group-title">主题</view>
+    <view class="card">
+      <view class="set-row" data-mode="light" bindtap="setTheme">
+        <text class="set-label">浅色</text>
+        <view class="radio-dot"><view wx:if="{{mode === 'light'}}" class="radio-dot-inner"></view></view>
+      </view>
+      <view class="divider-2"></view>
+      <view class="set-row" data-mode="dark" bindtap="setTheme">
+        <text class="set-label">深色</text>
+        <view class="radio-dot"><view wx:if="{{mode === 'dark'}}" class="radio-dot-inner"></view></view>
+      </view>
+      <view class="divider-2"></view>
+      <view class="set-row" data-mode="system" bindtap="setTheme">
+        <text class="set-label">跟随系统</text>
+        <view class="radio-dot"><view wx:if="{{mode === 'system'}}" class="radio-dot-inner"></view></view>
+      </view>
+    </view>
+
+    <view class="group-title">记账</view>
+    <view class="card">
+      <view class="switch-row">
+        <view class="col">
+          <text class="set-label">二次确认</text>
+          <text class="inline-tip">仅影响你本人发起记账时的确认弹窗</text>
+        </view>
+        <switch class="switch" checked="{{confirmEnabled}}" color="#1E8A63" bindchange="toggleConfirm" />
+      </view>
+    </view>
+
+    <view class="group-title">其他</view>
+    <view class="card">
+      <view class="list-row" bindtap="openNotice" hover-class="row-hover">
+        <text class="set-label">用户须知</text>
+        <view class="arrow">›</view>
+      </view>
+      <view class="divider-2"></view>
+      <button class="contact-btn" open-type="contact" hover-class="row-hover">
+        <text class="set-label">意见反馈</text>
+        <view class="arrow">›</view>
+      </button>
+      <view class="email-row" bindtap="copyEmail">
+        <text class="tiny">客服不可用时，可复制反馈邮箱：{{email}}</text>
+      </view>
+      <view class="divider-2"></view>
+      <view class="list-row" bindtap="clearCache" hover-class="row-hover">
+        <text class="set-label">清除缓存</text>
+        <text class="tiny">只清本地</text>
+      </view>
+      <view class="divider-2"></view>
+      <view class="list-row" bindtap="goAbout" hover-class="row-hover">
+        <text class="set-label">关于小牌本</text>
+        <view class="row-right">
+          <text class="tiny">v{{version}}</text>
+          <view class="arrow">›</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="set-foot">
+      <text class="tiny">海报固定浅色，不跟随主题；清缓存不会删除云端房间、历史与统计。</text>
+    </view>
+  </view>
+</view>

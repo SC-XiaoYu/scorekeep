@@ -1,0 +1,27 @@
+<view class="plist card">
+  <view class="phead">
+    <text class="section-title">玩家</text>
+    <text class="tiny">{{members.length}} 人在房间</text>
+  </view>
+  <view wx:for="{{members}}" wx:key="openid" class="prow {{item.isLeave ? 'prow-left' : ''}}">
+    <view class="avatar {{item.isLeave ? 'avatar-left' : ''}}" style="background:{{item.avatarColor}};" data-openid="{{item.openid}}" bindtap="onAvatar">
+      <image wx:if="{{item.avatarFileID}}" class="avatar-img" src="{{item.avatarFileID}}" mode="aspectFill"></image>
+      <text wx:else>{{item.avatarText}}</text>
+    </view>
+    <view class="pinfo">
+      <view class="pname-row">
+        <text class="pname ellipsis">{{item.nickName}}</text>
+        <text wx:if="{{item.isOwner}}" class="tag tag-brand ptag">房主</text>
+        <text wx:if="{{item.isMe}}" class="tag tag-brand ptag">我</text>
+        <text wx:if="{{item.isLeave}}" class="tag tag-muted ptag">已离场</text>
+      </view>
+      <view class="pmeta">
+        <text wx:if="{{item.online && !item.isLeave}}" class="online-dot"></text>
+        <text class="tiny">{{item.isLeave ? '净分保留' : (item.online ? '在线' : '离线')}}</text>
+      </view>
+    </view>
+    <view class="pscore num {{item.scoreClass}}">{{item.scoreText}}</view>
+    <view wx:if="{{item.isMe && canExit && !item.isLeave}}" class="pexit" bindtap="onExit">退出</view>
+  </view>
+  <view wx:if="{{frozen}}" class="frozen-tip">对账进行中，净分暂缓刷新</view>
+</view>

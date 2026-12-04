@@ -1,0 +1,22 @@
+<view class="page theme-{{theme}}">
+  <nav-bar title="统计" bind:back="onBack"></nav-bar>
+
+  <view class="page-pad">
+    <calendar
+      month="{{month}}"
+      days="{{days}}"
+      totalScore="{{totalScore}}"
+      totalRooms="{{totalRooms}}"
+      bind:monthChange="onMonthChange"
+      bind:dayTap="onDayTap"
+    />
+
+    <view wx:if="{{!loading && totalRooms === 0}}" class="stats-empty">
+      <empty-state title="本月还没有结算记录" desc="房间结算后会出现在这里，逐笔明细保留 7 天" />
+    </view>
+
+    <view class="stats-tip">
+      <text class="tiny">仅统计已结算房间；按 Asia/Shanghai 结算日期归属。超过 7 天的日期仍可看汇总，明细显示「已过期」。</text>
+    </view>
+  </view>
+</view>

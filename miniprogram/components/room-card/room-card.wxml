@@ -1,0 +1,24 @@
+<view class="room-card card">
+  <view class="rc-top">
+    <view class="rc-code num">{{room.code}}</view>
+    <view class="rc-acts">
+      <view class="rc-act" bindtap="onCopy" hover-class="rc-hover">
+        <view class="rc-ic ic-copy"></view>
+        <text>复制</text>
+      </view>
+      <view class="rc-act" bindtap="onQrcode" hover-class="rc-hover">
+        <view class="rc-ic ic-qr"></view>
+        <text>二维码</text>
+      </view>
+      <view class="rc-act" bindtap="onShare" hover-class="rc-hover">
+        <view class="rc-ic ic-share"></view>
+        <text>分享</text>
+      </view>
+    </view>
+  </view>
+  <view class="rc-tags">
+    <text wx:if="{{settleModeText}}" class="tag tag-brand">{{settleModeText}}</text>
+    <text wx:for="{{statusTags}}" wx:key="key" class="tag tag-{{item.tone}}">{{item.text}}</text>
+    <text wx:for="{{pendingText}}" wx:key="*this" class="tag tag-warn">{{item}}</text>
+  </view>
+</view>

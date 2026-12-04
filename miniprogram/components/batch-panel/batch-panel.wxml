@@ -1,0 +1,29 @@
+<view class="batch" wx:if="{{batch}}">
+  <view class="bhead">
+    <view class="btitle-wrap">
+      <view class="breathe"></view>
+      <text class="btitle">{{disabled ? '对账中…' : '本次对账中'}}</text>
+    </view>
+    <text class="bcount num {{urgent ? 'urgent' : ''}}">{{remainsText}}</text>
+  </view>
+  <view class="bstat">已输入 {{batch.entries.length}} 人 · 应收 {{batch.creditTotal}} · 应付 {{batch.debitTotal}}</view>
+  <view class="bpeople">
+    <view wx:for="{{batch.participants}}" wx:key="openid" class="bp">
+      <view class="avatar avatar-sm" style="background:{{item.avatarColor}};">
+        <image wx:if="{{item.avatarFileID}}" class="avatar-img" src="{{item.avatarFileID}}" mode="aspectFill"></image>
+        <text wx:else>{{item.avatarText}}</text>
+      </view>
+      <text class="bp-name ellipsis">{{item.isMe ? '我' : item.nickName}}</text>
+      <text class="bp-state {{item.state === 'input' ? 'bp-input' : (item.state === 'no_win' ? 'bp-nowin' : '')}}">{{item.stateText}}</text>
+      <view wx:if="{{item.isMe && item.state === 'input' && canOperate && !disabled}}" class="bp-actions">
+        <text class="bp-act" catchtap="onEdit">修改</text>
+        <text class="bp-act" catchtap="onWithdraw">撤回</text>
+      </view>
+    </view>
+  </view>
+  <view class="bbtns">
+    <button class="btn btn-ghost btn-sm bbtn" bindtap="onNoWin" disabled="{{disabled}}">无输赢</button>
+    <button class="btn btn-ghost btn-sm bbtn" bindtap="onReinput" disabled="{{disabled}}">重新输入</button>
+    <button class="btn btn-primary btn-sm bbtn bbtn-main" bindtap="onReconcile" disabled="{{disabled}}">立即对账</button>
+  </view>
+</view>

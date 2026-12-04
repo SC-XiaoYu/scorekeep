@@ -1,0 +1,22 @@
+/* 深色令牌覆盖（开发文档 7.8；正文对比度 ≥ 4.5:1） */
+.theme-dark {
+  --brand: #3fae84;
+  --brand-700: #5fc79e;
+  --brand-50: #12261f;
+  --brand-100: #1b3a2f;
+  --ink: #e8efec;
+  --ink-2: #a9b8b3;
+  --ink-3: #7c8c87;
+  --bg: #0f1513;
+  --card: #182220;
+  --line: #243230;
+  --line-2: #1d2a27;
+  --pos: #43c08c;
+  --neg: #e8706b;
+  --warn: #d9a24a;
+  --warn-bg: #2a2318;
+  --danger: #e46767;
+  --danger-bg: #2c1b1b;
+  --mask: rgba(0, 0, 0, 0.6);
+  --shadow: 0 6rpx 24rpx rgba(0, 0, 0, 0.35);
+}

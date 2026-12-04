@@ -1,0 +1,378 @@
+/* 房间客户端状态机：快照 + watch 增量 + 轮询降级（开发文档 6.4）
+ * 页面只渲染 store，不做业务判断。
+ */
+'use strict';
+
+const api = require('./api');
+const format = require('../utils/format');
+const label = require('../core/label');
+const { watchRoom } = require('./watch');
+const { SYNC_MODE, SYNC_POLL_MS } = require('../config');
+
+const st = {
+  phase: 'idle',
+  conn: 'on',
+  room: null,
+  me: null,
+  members: [],
+  records: [],
+  batches: [],
+  activeBatch: null,
+  latestUnit: null,
+  permissions: {},
+  groups: [],
+  labels: [],
+  onlineCount: 0,
+  recordCount: 0,
+  onlyMine: false,
+  pendingCharge: null,
+  error: null
+};
+
+let listeners = [];
+let roomId = null;
+let watcher = null;
+let pollTimer = null;
+let refreshTimer = null;
+let refreshing = false;
+let disposed = false;
+let reconnectAttempts = 0;
+
+function subscribe(fn) {
+  listeners.push(fn);
+  return function off() {
+    listeners = listeners.filter((x) => x !== fn);
+  };
+}
+
+function emit() {
+  for (const fn of listeners) {
+    try {
+      fn(st);
+    } catch (e) {
+      console.error('[store] listener error', e);
+    }
+  }
+}
+
+function nameResolver() {
+  const me = st.me && st.me.openid;
+  const map = {};
+  for (const m of st.members) map[m.openid] = m.nickName;
+  return (oid) => (oid === me ? '我' : map[oid] || '玩家');
+}
+
+function decorate() {
+  const now = Date.now() + api.clockOffset();
+  const meOpenid = st.me ? st.me.openid : '';
+  const nameOf = nameResolver();
+  const batchById = {};
+  for (const b of st.batches || []) batchById[b._id || b.batchId] = b;
+  const revoke = (st.room && st.room.pending && st.room.pending.revoke) || null;
+  const revokeIds = (revoke && revoke.targetIds) || [];
+  const latest = st.latestUnit || {};
+
+  st.members = (st.members || []).map((m) =>
+    Object.assign({}, m, {
+      scoreText: format.score(m.netScore),
+      scoreClass: format.scoreClass(m.netScore),
+      avatarColor: format.avatarColor(m.openid || m.nickName),
+      avatarText: format.avatarText(m.nickName),
+      isLeave: m.state === 'left'
+    })
+  );
+
+  st.records = (st.records || []).map((r) => {
+    const pendingRevoke = revokeIds.indexOf(r._id) >= 0;
+    const meta = label.recordStatusMeta(r.status, pendingRevoke);
+    const item = Object.assign({}, r, {
+      mainText: label.recordMainText(r, meOpenid, nameOf),
+      statusText: meta.text,
+      tone: meta.tone,
+      strike: meta.strike,
+      timeText: format.timeText(r.createdAt, now),
+      amountText: r.amount + ' 分'
+    });
+    item.canRevoke =
+      !!st.permissions.canRevoke &&
+      latest.type === 'record' &&
+      (latest.recordIds || []).length === 1 &&
+      latest.recordIds[0] === r._id;
+    item.needMyConfirm =
+      r.type === 'charge' &&
+      r.status === 'pending_confirm' &&
+      r.fromOpenid === meOpenid &&
+      st.room &&
+      st.room.status === 'playing';
+    item.canCancelCharge =
+      r.type === 'charge' &&
+      r.status === 'pending_confirm' &&
+      r.creatorOpenid === meOpenid &&
+      r.toOpenid === meOpenid;
+    if (r.type === 'unspecified' && r.batchId && r.status === 'effective') {
+      const batch = batchById[r.batchId];
+      const matchings = (batch && batch.matchings) || [];
+      const peerLabel = r.direction === 'credit' ? '来自' : '付给';
+      const peers = matchings
+        .filter((m) => (r.direction === 'credit' ? m.toOpenid === r.creatorOpenid : m.fromOpenid === r.creatorOpenid))
+        .map((m) => {
+          const other = r.direction === 'credit' ? m.fromOpenid : m.toOpenid;
+          return `${nameOf(other)} ${m.amount}`;
+        });
+      if (peers.length) item.sourceText = `${peerLabel} ${peers.join('、')}`;
+    }
+    return item;
+  });
+
+  // 批次分组：同批记录归为一组（最新在前）
+  const groups = [];
+  const groupIndex = {};
+  for (const r of st.records) {
+    if (r.batchId) {
+      if (groupIndex[r.batchId] === undefined) {
+        const batch = batchById[r.batchId] || {};
+        const g = {
+          type: 'batch',
+          batchId: r.batchId,
+          records: [],
+          status: batch.status || 'balanced',
+          creditTotal: batch.creditTotal || 0,
+          debitTotal: batch.debitTotal || 0,
+          diff: batch.diff || 0,
+          canRevoke:
+            !!st.permissions.canRevoke && latest.type === 'batch' && latest.batchId === r.batchId,
+          title:
+            batch.status === 'cancelled'
+              ? batch.closeTrigger === 'reinput'
+                ? '本次对账 · 已重新输入'
+                : '本次对账 · 账不平已撤销'
+              : '本次对账 · 账平',
+          tone: batch.status === 'cancelled' ? 'danger' : 'brand'
+        };
+        groupIndex[r.batchId] = groups.length;
+        groups.push(g);
+      }
+      groups[groupIndex[r.batchId]].records.push(r);
+    } else {
+      groups.push({ type: 'record', key: 'r_' + r._id, record: r });
+    }
+  }
+  st.groups = groups;
+
+  st.labels = (st.room && st.room.labels) || [];
+  st.statusTags = st.room
+    ? label.roomLabels(st.room, { hasActiveBatch: !!st.room.activeBatchId, now })
+    : [];
+  st.settleModeText = st.room ? label.settleModeText(st.room) : '';
+  st.pendingText = [];
+  if (st.room) {
+    const p = st.room.pending || {};
+    if (st.room.status === 'playing') {
+      if (p.charge && p.charge.count > 0) st.pendingText.push(`待确认收取 ${p.charge.count} 笔`);
+      if (st.room.activeBatchId) st.pendingText.push('待对账');
+      if (p.revoke) st.pendingText.push('待撤回确认');
+      if (p.settlement) st.pendingText.push('结算待确认');
+    }
+  }
+  st.pendingCharge = null;
+  if (st.room && st.room.status === 'playing') {
+    st.pendingCharge =
+      st.records.find(
+        (r) => r.type === 'charge' && r.status === 'pending_confirm' && r.fromOpenid === meOpenid
+      ) || null;
+  }
+
+  if (st.activeBatch && st.activeBatch.participants) {
+    st.activeBatch.participants = st.activeBatch.participants.map((p) =>
+      Object.assign({}, p, {
+        isMe: p.openid === meOpenid,
+        avatarColor: format.avatarColor(p.openid || p.nickName),
+        avatarText: format.avatarText(p.nickName),
+        stateText:
+          p.state === 'input'
+            ? `${p.direction === 'credit' ? '应收' : '应付'} ${p.amount}`
+            : p.state === 'no_win'
+              ? '无输赢'
+              : '待输入'
+      })
+    );
+  }
+}
+
+function applySnapshot(data) {
+  st.room = data.room;
+  st.me = data.me;
+  st.members = data.members || [];
+  st.records = data.records || [];
+  st.batches = data.batches || [];
+  st.activeBatch = data.activeBatch || null;
+  st.latestUnit = data.latestUnit || null;
+  st.permissions = data.permissions || {};
+  st.onlineCount = data.onlineCount || 0;
+  st.recordCount = data.recordCount || 0;
+  decorate();
+}
+
+async function refresh() {
+  if (!roomId || disposed) return;
+  if (refreshing) return;
+  refreshing = true;
+  try {
+    const data = await api.call('room.get', { roomId });
+    applySnapshot(data);
+    st.phase = 'ready';
+    st.conn = 'on';
+    st.error = null;
+    reconnectAttempts = 0;
+  } catch (e) {
+    if (e && (e.code === 'ERR_ROOM_DISBANDED' || e.code === 'ERR_ROOM_NOT_FOUND')) {
+      st.phase = 'closed';
+      st.error = e;
+    } else {
+      st.error = e;
+      if (!st.room) st.phase = 'error';
+    }
+  } finally {
+    refreshing = false;
+    emit();
+  }
+}
+
+function startWatch() {
+  if (disposed || !roomId) return;
+  const cursor = (st.records || []).reduce((m, r) => Math.max(m, r.seq || 0), 0);
+  watcher = watchRoom(roomId, cursor, {
+    onRoom: (doc) => {
+      if (!doc) return;
+      if (doc.isDeleted) {
+        st.phase = 'closed';
+        emit();
+        return;
+      }
+      st.room = doc;
+      scheduleRefresh();
+    },
+    onMembers: () => scheduleRefresh(),
+    onRecords: () => scheduleRefresh(),
+    onBatches: () => scheduleRefresh(),
+    onError: () => {
+      st.conn = 'reconnecting';
+      emit();
+      reconnectWatch();
+    }
+  });
+  st.conn = 'on';
+}
+
+function scheduleRefresh() {
+  if (refreshTimer) return;
+  refreshTimer = setTimeout(() => {
+    refreshTimer = null;
+    refresh();
+  }, 180);
+}
+
+function reconnectWatch() {
+  if (disposed) return;
+  if (watcher) {
+    try {
+      watcher.close();
+    } catch (e) {
+      // ignore
+    }
+    watcher = null;
+  }
+  reconnectAttempts += 1;
+  const delay = Math.min(15000, 1000 * Math.pow(2, reconnectAttempts - 1));
+  setTimeout(() => {
+    if (disposed) return;
+    refresh().then(() => {
+      if (reconnectAttempts <= 6 && SYNC_MODE === 'watch') startWatch();
+      else startPoll();
+    });
+  }, delay);
+}
+
+function startPoll() {
+  if (pollTimer || disposed) return;
+  st.conn = 'polling';
+  emit();
+  pollTimer = setInterval(() => refresh(), SYNC_POLL_MS);
+}
+
+async function init(id) {
+  roomId = id;
+  disposed = false;
+  st.phase = 'loading';
+  st.room = null;
+  st.error = null;
+  emit();
+  await refresh();
+  if (st.phase === 'closed') return;
+  if (SYNC_MODE === 'watch' && wx.cloud) startWatch();
+  else startPoll();
+}
+
+function destroy() {
+  disposed = true;
+  if (watcher) {
+    try {
+      watcher.close();
+    } catch (e) {
+      // ignore
+    }
+    watcher = null;
+  }
+  if (pollTimer) clearInterval(pollTimer);
+  if (refreshTimer) clearTimeout(refreshTimer);
+  pollTimer = null;
+  refreshTimer = null;
+  roomId = null;
+  listeners = [];
+}
+
+async function setOnlyMine(flag) {
+  st.onlyMine = !!flag;
+  try {
+    const data = await api.call('record.list', { roomId, onlyMine: st.onlyMine, limit: 50 });
+    st.records = data.list || [];
+    decorate();
+  } catch (e) {
+    // 保留原列表
+  }
+  emit();
+}
+
+async function loadMore() {
+  if (!st.records.length) return false;
+  const beforeSeq = st.records.reduce((m, r) => Math.min(m, r.seq), Infinity);
+  try {
+    const data = await api.call('record.list', {
+      roomId,
+      onlyMine: st.onlyMine,
+      beforeSeq,
+      limit: 50
+    });
+    const exist = new Set(st.records.map((r) => r._id));
+    const more = (data.list || []).filter((r) => !exist.has(r._id));
+    if (!more.length) return false;
+    st.records = st.records.concat(more);
+    decorate();
+    emit();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function run(action, payload) {
+  const data = await api.call(action, Object.assign({ roomId }, payload || {}));
+  await refresh();
+  return data;
+}
+
+function get() {
+  return st;
+}
+
+module.exports = { init, refresh, destroy, subscribe, run, get, setOnlyMine, loadMore, decorate };

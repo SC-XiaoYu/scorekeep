@@ -1,0 +1,130 @@
+.launch {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 48rpx;
+  position: relative;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.logo {
+  width: 192rpx;
+  height: 192rpx;
+  border-radius: 56rpx;
+  background: var(--brand);
+  color: #ffffff;
+  font-size: 96rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 20rpx 50rpx rgba(30, 138, 99, 0.28);
+}
+
+.title {
+  margin-top: 40rpx;
+  font-size: 50rpx;
+  font-weight: 700;
+  letter-spacing: 8rpx;
+  color: var(--ink);
+}
+
+.slogan {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  color: var(--ink-3);
+  letter-spacing: 6rpx;
+}
+
+.loading {
+  margin-top: 96rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dots {
+  display: flex;
+  gap: 12rpx;
+}
+
+.dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: var(--brand);
+  animation: breathe 1.2s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-6rpx);
+  }
+}
+
+.loading-text {
+  margin-top: 20rpx;
+  font-size: 23rpx;
+  color: var(--ink-3);
+}
+
+.fail {
+  margin-top: 80rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.fail-circle {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 50%;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 56rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fail-title {
+  margin-top: 24rpx;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.fail-desc {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.fail-btn {
+  margin-top: 40rpx;
+  width: 360rpx;
+}
+
+.footer {
+  position: absolute;
+  bottom: calc(60rpx + env(safe-area-inset-bottom));
+}
+
+.notice-link {
+  font-size: 22rpx;
+  color: var(--ink-3);
+}

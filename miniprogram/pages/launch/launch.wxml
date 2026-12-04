@@ -1,0 +1,27 @@
+<view class="page theme-{{theme}} launch">
+  <view class="brand">
+    <view class="logo">牌</view>
+    <view class="title">小牌本</view>
+    <view class="slogan">简约打牌记账</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading">
+    <view class="dots">
+      <view wx:for="{{dots}}" wx:key="*this" class="dot" style="animation-delay: {{item * 0.18}}s;"></view>
+    </view>
+    <text class="loading-text">正在登录…</text>
+  </view>
+
+  <view wx:if="{{!loading && error}}" class="fail">
+    <view class="fail-illus">
+      <view class="fail-circle">!</view>
+    </view>
+    <text class="fail-title">登录失败</text>
+    <text class="fail-desc">{{error}}</text>
+    <button class="btn btn-primary fail-btn" bindtap="retry">重新加载</button>
+  </view>
+
+  <view class="footer">
+    <text class="notice-link" bindtap="openNotice">《用户须知》</text>
+  </view>
+</view>
