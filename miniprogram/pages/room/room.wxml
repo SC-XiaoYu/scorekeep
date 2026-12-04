@@ -357,6 +357,17 @@
     bind:cancel="renewReject"
   ></dialog>
 
+  <!-- 模态：确认记账（不指定收付，可被超时关闭） -->
+  <dialog
+    visible="{{recordConfirmVisible}}"
+    title="确认记账"
+    content="{{recordConfirmText}}"
+    cancelText="取消"
+    confirmText="确认"
+    bind:confirm="onRecordConfirm"
+    bind:cancel="onRecordConfirmCancel"
+  ></dialog>
+
   <!-- 模态：账不平结果 -->
   <dialog
     visible="{{unbalancedVisible}}"

@@ -59,3 +59,19 @@ test('不指定收付：本人已有输入时打开修改态，保留方向与�
   assert.strictEqual(inst.data.recordAmount, 6);
   assert.strictEqual(inst.data.recordEditId, 'rec_b');
 });
+
+test('不指定收付：超时可以程序化关闭确认框并取消提交', async () => {
+  const inst = {
+    data: { recordConfirmVisible: false, recordConfirmText: '' },
+    finishRecordConfirm: room.finishRecordConfirm,
+    setData(patch) {
+      Object.assign(this.data, patch);
+    }
+  };
+  inst._recordConfirmResolve = null;
+  const pending = room.askRecordConfirm.call(inst, '确认本次应收 10 分？');
+  assert.strictEqual(inst.data.recordConfirmVisible, true);
+  room.closeRecordConfirm.call(inst);
+  assert.strictEqual(inst.data.recordConfirmVisible, false);
+  assert.strictEqual(await pending, false);
+});

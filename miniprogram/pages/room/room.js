@@ -90,6 +90,8 @@ Page({
     renewRemains: '',
     unbalancedVisible: false,
     unbalancedText: '',
+    recordConfirmVisible: false,
+    recordConfirmText: '',
     dissolveCoolText: '',
     settleProgressText: '',
     // 弹层
@@ -203,6 +205,9 @@ Page({
   },
 
   handleBatchOutcome(st) {
+    if (this.data.recordConfirmVisible && (!st.activeBatch || st.activeBatch.status !== 'collecting')) {
+      this.closeRecordConfirm();
+    }
     const prev = this._prevBatch;
     this._prevBatch = st.activeBatch ? { id: st.activeBatch.batchId, status: st.activeBatch.status } : null;
     if (!prev || prev.status !== 'collecting' || st.activeBatch) return;
@@ -333,6 +338,7 @@ Page({
       patch.batchUrgent = remain <= 5000;
       if (remain <= 0 && batch.status === 'collecting' && !this._timeoutFired[batch.batchId]) {
         this._timeoutFired[batch.batchId] = true;
+        this.closeRecordConfirm();
         api
           .call('batch.reconcile', { roomId: this.data.roomId, batchId: batch.batchId, trigger: 'timeout' })
           .catch(() => {});
@@ -613,6 +619,31 @@ Page({
     this.setData({ recordPreview: preview });
   },
 
+  askRecordConfirm(text) {
+    return new Promise((resolve) => {
+      this._recordConfirmResolve = resolve;
+      this.setData({ recordConfirmVisible: true, recordConfirmText: text });
+    });
+  },
+
+  onRecordConfirm() {
+    this.finishRecordConfirm(true);
+  },
+
+  onRecordConfirmCancel() {
+    this.finishRecordConfirm(false);
+  },
+
+  finishRecordConfirm(ok) {
+    const resolve = this._recordConfirmResolve;
+    this._recordConfirmResolve = null;
+    this.setData({ recordConfirmVisible: false });
+    if (resolve) resolve(!!ok);
+  },
+
+  closeRecordConfirm() {
+    if (this.data.recordConfirmVisible) this.finishRecordConfirm(false);
+  },
   async submitRecord() {
     if (this.data.recordSubmitting) return;
     const { recordMode, recordAmount, recordDirection, recordEditId, recordQuick, recordQuickTarget } = this.data;
@@ -635,7 +666,12 @@ Page({
     if (recordMode === 'pay') confirmText = `确认向 ${name} 支付 ${amount} 分？`;
     else if (recordMode === 'charge') confirmText = `确认向 ${name} 收取 ${amount} 分？`;
     else confirmText = `确认本次${recordDirection === 'credit' ? '应收' : '应付'} ${amount} 分？`;
-    if (recordMode !== 'unspecified' || !recordEditId) {
+    if (recordMode === 'unspecified') {
+      if (!recordEditId) {
+        const ok = await this.askRecordConfirm(confirmText);
+        if (!ok) return;
+      }
+    } else {
       const ok = await confirm.confirmSubmit('确认记账', confirmText);
       if (!ok) return;
     }
