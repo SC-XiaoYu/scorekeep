@@ -446,6 +446,7 @@ async function mineRooms(ctx, payload) {
       unitPriceCents: room.unitPriceCents,
       myNetScore: (mine && mine.netScore) || 0,
       isOwner: room.ownerOpenid === ctx.openid,
+      memberState: mine ? mine.state : 'left',
       memberCount: room.memberCount,
       others,
       lastActivityAt: room.lastActivityAt,

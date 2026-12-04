@@ -12,7 +12,9 @@ Component({
     danger: { type: Boolean, value: false },
     maskClosable: { type: Boolean, value: false },
     emphasis: { type: Boolean, value: false },
-    subContent: { type: String, value: '' }
+    subContent: { type: String, value: '' },
+    amountLabel: { type: String, value: '' },
+    amountText: { type: String, value: '' }
   },
   methods: {
     noop() {},

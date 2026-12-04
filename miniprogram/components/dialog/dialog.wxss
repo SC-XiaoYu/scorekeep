@@ -96,3 +96,26 @@
   line-height: 1.5;
   text-align: center;
 }
+.dlg-content {
+  white-space: pre-line;
+}
+.dlg-amount {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 12rpx;
+  margin: 24rpx 0 10rpx;
+}
+
+.dlg-amount-label {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.dlg-amount-value {
+  font-size: 56rpx;
+  font-weight: 700;
+  color: var(--brand-700);
+  line-height: 1.1;
+}

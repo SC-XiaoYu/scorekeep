@@ -20,6 +20,7 @@ Page({
     avatarText: '微',
     displayNick: '微信用户',
     statusBarHeight: 20,
+    activeRooms: [],
     joinCode: '',
     joinFocus: false,
     canJoin: false,
@@ -46,15 +47,42 @@ Page({
     if (!session.user()) {
       session
         .login()
-        .then(() => this.syncUser())
+        .then(() => {
+          this.syncUser();
+          this.loadActiveRooms();
+        })
         .catch(() => toast.show('登录失败，请重新进入'));
     }
     if (q.code) this.joinByCode(q.code);
+    this.loadActiveRooms();
   },
 
   onShow() {
     this.syncUser();
     this.setData({ theme: theme.get() });
+    this.loadActiveRooms();
+  },
+
+  async loadActiveRooms() {
+    if (!session.user() || this._loadingRooms) return;
+    this._loadingRooms = true;
+    try {
+      const data = await api.call('room.mine', { limit: 20 });
+      const list = (data.list || [])
+        .filter((r) => (r.status === 'playing' || r.status === 'settling') && r.memberState !== 'left')
+        .slice(0, 3)
+        .map((r) => Object.assign({}, r, { statusText: r.status === 'settling' ? '结算中' : '进行中' }));
+      this.setData({ activeRooms: list });
+    } catch (e) {
+      // 首页不因房间列表失败阻塞
+    } finally {
+      this._loadingRooms = false;
+    }
+  },
+
+  goRoom(e) {
+    const roomId = e.currentTarget.dataset.roomid;
+    if (roomId) wx.navigateTo({ url: `/pages/room/room?roomId=${roomId}` });
   },
 
   onUnload() {

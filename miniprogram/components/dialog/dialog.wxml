@@ -1,6 +1,10 @@
 <view wx:if="{{visible}}" class="dlg-mask" bindtap="onMask" catchtouchmove="noop"></view>
 <view wx:if="{{visible}}" class="dlg" catchtap="noop">
   <view wx:if="{{title}}" class="dlg-title">{{title}}</view>
+  <view wx:if="{{amountText}}" class="dlg-amount">
+    <text class="dlg-amount-label {{amountLabel === '应收' ? 'pos' : (amountLabel === '应付' ? 'neg' : '')}}">{{amountLabel}}</text>
+    <text class="dlg-amount-value num">{{amountText}}</text>
+  </view>
   <view wx:if="{{content}}" class="dlg-content {{emphasis ? 'dlg-content-strong' : ''}}">{{content}}</view>
   <view wx:if="{{subContent}}" class="dlg-sub">{{subContent}}</view>
   <slot></slot>

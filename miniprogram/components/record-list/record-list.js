@@ -23,6 +23,11 @@ Component({
       const record = this.recordOf(e);
       if (record) this.triggerEvent('revoke', { record });
     },
+    onBatchTap(e) {
+      const batchId = e.currentTarget.dataset.batchid;
+      if (batchId) this.triggerEvent('batchTap', { batchId });
+    },
+
     onRevokeBatch(e) {
       const batchId = e.currentTarget.dataset.batchid;
       if (batchId) this.triggerEvent('revokeBatch', { batchId });

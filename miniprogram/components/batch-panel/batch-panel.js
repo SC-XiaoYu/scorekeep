@@ -7,7 +7,9 @@ Component({
     remainsText: { type: String, value: '00:30' },
     urgent: { type: Boolean, value: false },
     disabled: { type: Boolean, value: false },
-    canOperate: { type: Boolean, value: true }
+    canOperate: { type: Boolean, value: true },
+    isInitiator: { type: Boolean, value: false },
+    myState: { type: String, value: '' }
   },
   methods: {
     onNoWin() {

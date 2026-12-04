@@ -14,10 +14,10 @@
   <block wx:for="{{groups}}" wx:key="key">
     <!-- 批次组：组头合计 + 整批撤回 -->
     <view wx:if="{{item.type === 'batch'}}" class="bgroup">
-      <view class="bhead">
+      <view class="bhead" data-batchid="{{item.batchId}}" catchtap="onBatchTap">
         <view class="bhead-left">
           <text class="bhead-title">{{item.title}}</text>
-          <text class="tiny">应收 {{item.creditTotal}} · 应付 {{item.debitTotal}}</text>
+          <text class="tiny">应收 {{item.creditTotal}} · 应付 {{item.debitTotal}} · {{item.timeText}}</text>
         </view>
         <view wx:if="{{item.canRevoke}}" class="ract ract-danger" catchtap="onRevokeBatch" data-batchid="{{item.batchId}}">撤回本批</view>
       </view>

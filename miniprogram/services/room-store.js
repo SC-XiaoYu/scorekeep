@@ -140,14 +140,18 @@ function decorate() {
           creditTotal: batch.creditTotal || 0,
           debitTotal: batch.debitTotal || 0,
           diff: batch.diff || 0,
+          timeText: format.timeText(batch.closedAt || batch.createdAt, now),
+          matchings: batch.matchings || [],
           canRevoke:
             !!st.permissions.canRevoke && latest.type === 'batch' && latest.batchId === r.batchId,
           title:
-            batch.status === 'cancelled'
-              ? batch.closeTrigger === 'reinput'
-                ? '本次对账 · 已重新输入'
-                : '本次对账 · 账不平已撤销'
-              : '本次对账 · 账平',
+            batch.status === 'collecting' || batch.status === 'reconciling'
+              ? '本次对账 · 对账中'
+              : batch.status === 'cancelled'
+                ? batch.closeTrigger === 'reinput'
+                  ? '本次对账 · 已重新输入'
+                  : '本次对账 · 账不平已撤销'
+                : '本次对账 · 账平',
           tone: batch.status === 'cancelled' ? 'danger' : 'brand'
         };
         groupIndex[r.batchId] = groups.length;

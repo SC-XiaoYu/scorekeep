@@ -40,6 +40,8 @@
       urgent="{{batchUrgent}}"
       disabled="{{activeBatch.status !== 'collecting'}}"
       canOperate="{{permissions.canReconcile}}"
+  isInitiator="{{batchIsInitiator}}"
+  myState="{{batchMyState}}"
       bind:noWin="onNoWin"
       bind:reinput="onReinput"
       bind:reconcile="onReconcileNow"
@@ -76,6 +78,7 @@
         bind:cancelCharge="cancelCharge"
         bind:loadMore="loadMoreRecords"
         bind:recordTap="onRecordTap"
+    bind:batchTap="onBatchTap"
       />
 
       <view wx:if="{{permissions.isOwner}}" class="dissolve-line" bindtap="onDissolve">
@@ -357,17 +360,40 @@
     bind:cancel="renewReject"
   ></dialog>
 
+  <!-- 模态：对账明细 -->
+  <dialog
+    visible="{{batchDetailVisible}}"
+    title="对账明细"
+    content="{{batchDetailText}}"
+    showCancel="{{false}}"
+    confirmText="知道了"
+    bind:confirm="closeBatchDetail"
+  ></dialog>
   <!-- 模态：确认记账（不指定收付，可被超时关闭） -->
   <dialog
     visible="{{recordConfirmVisible}}"
     title="确认记账"
     content="{{recordConfirmText}}"
+    amountLabel="{{recordConfirmLabel}}"
+    amountText="{{recordConfirmAmount}}"
+    emphasis="{{true}}"
     cancelText="取消"
     confirmText="确认"
     bind:confirm="onRecordConfirm"
     bind:cancel="onRecordConfirmCancel"
   ></dialog>
 
+  <!-- 模态：放弃记账 -->
+  <dialog
+    visible="{{discardVisible}}"
+    title="放弃本次记账？"
+    content="已填写的内容不会保存。"
+    confirmText="放弃"
+    cancelText="继续填写"
+    danger="{{true}}"
+    bind:confirm="onDiscardConfirm"
+    bind:cancel="onDiscardCancel"
+  ></dialog>
   <!-- 模态：账不平结果 -->
   <dialog
     visible="{{unbalancedVisible}}"

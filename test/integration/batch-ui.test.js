@@ -75,3 +75,25 @@ test('不指定收付：超时可以程序化关闭确认框并取消提交', as
   assert.strictEqual(inst.data.recordConfirmVisible, false);
   assert.strictEqual(await pending, false);
 });
+test('对账明细：包含时间与谁付给谁', () => {
+  const inst = {
+    data: {},
+    nameOf(openid) {
+      return { A: '阿泰', B: '小满' }[openid] || '玩家';
+    },
+    setData(patch) {
+      Object.assign(this.data, patch);
+    }
+  };
+  room.showBatchDetail.call(inst, {
+    title: '本次对账 · 账平',
+    timeText: '01:35',
+    creditTotal: 10,
+    debitTotal: 10,
+    matchings: [{ fromOpenid: 'A', toOpenid: 'B', amount: 10 }],
+    records: []
+  });
+  assert.strictEqual(inst.data.batchDetailVisible, true);
+  assert.ok(inst.data.batchDetailText.includes('时间：01:35'));
+  assert.ok(inst.data.batchDetailText.includes('阿泰 付 小满 10 分'));
+});

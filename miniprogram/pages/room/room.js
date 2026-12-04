@@ -33,6 +33,8 @@ Page({
     activeBatch: null,
     batchRemainsText: '00:30',
     batchUrgent: false,
+    batchIsInitiator: false,
+    batchMyState: '',
     latestUnit: null,
     onlyMine: false,
     hasMore: false,
@@ -92,6 +94,11 @@ Page({
     unbalancedText: '',
     recordConfirmVisible: false,
     recordConfirmText: '',
+    recordConfirmLabel: '',
+    recordConfirmAmount: '',
+    discardVisible: false,
+    batchDetailVisible: false,
+    batchDetailText: '',
     dissolveCoolText: '',
     settleProgressText: '',
     // 弹层
@@ -157,6 +164,13 @@ Page({
     this._members = st.members || [];
     this._meOpenid = st.me ? st.me.openid : '';
     const activeBatch = st.activeBatch;
+    let batchIsInitiator = false;
+    let batchMyState = '';
+    if (activeBatch) {
+      batchIsInitiator = activeBatch.initiatorOpenid === (st.me && st.me.openid);
+      const self = (activeBatch.participants || []).find((p) => p.isMe);
+      batchMyState = self ? self.state : '';
+    }
     if (activeBatch && activeBatch.status !== 'collecting' && this.data.recordConfirmVisible) {
       this.closeRecordConfirm();
     }
@@ -179,6 +193,8 @@ Page({
       settleModeText: st.settleModeText || '',
       pendingText: st.pendingText || [],
       activeBatch,
+      batchIsInitiator,
+      batchMyState,
       latestUnit: st.latestUnit || null,
       onlyMine: st.onlyMine,
       hasMore: !!st.recordsHasMore,
@@ -581,17 +597,37 @@ Page({
     });
   },
 
-  closeRecord() {
+  async closeRecord() {
     if (this.data.recordSubmitting) return;
     // 快捷模式的对象是锁定的，不算「已输入」；只有金额 > 0 才提示放弃
     const hasInput = this.data.recordAmount > 0 || (!this.data.recordQuick && this.data.recordTarget);
     if (hasInput) {
-      confirm.confirmAlways({ title: '放弃本次记账？', content: '已填写的内容不会保存。', confirmText: '放弃', cancelText: '继续填写' }).then((ok) => {
-        if (ok) this.hideRecord();
-      });
-      return;
+      const ok = await this.askDiscard();
+      if (!ok) return;
     }
     this.hideRecord();
+  },
+
+  askDiscard() {
+    return new Promise((resolve) => {
+      this._discardResolve = resolve;
+      this.setData({ discardVisible: true });
+    });
+  },
+
+  onDiscardConfirm() {
+    this.finishDiscard(true);
+  },
+
+  onDiscardCancel() {
+    this.finishDiscard(false);
+  },
+
+  finishDiscard(ok) {
+    const resolve = this._discardResolve;
+    this._discardResolve = null;
+    this.setData({ discardVisible: false });
+    if (resolve) resolve(!!ok);
   },
 
   setRecordMode(e) {
@@ -630,10 +666,16 @@ Page({
     this.setData({ recordPreview: preview });
   },
 
-  askRecordConfirm(text) {
+  askRecordConfirm(opts) {
+    const o = typeof opts === 'string' ? { content: opts } : opts || {};
     return new Promise((resolve) => {
       this._recordConfirmResolve = resolve;
-      this.setData({ recordConfirmVisible: true, recordConfirmText: text });
+      this.setData({
+        recordConfirmVisible: true,
+        recordConfirmText: o.content || '',
+        recordConfirmLabel: o.label || '',
+        recordConfirmAmount: o.amount || ''
+      });
     });
   },
 
@@ -648,7 +690,7 @@ Page({
   finishRecordConfirm(ok) {
     const resolve = this._recordConfirmResolve;
     this._recordConfirmResolve = null;
-    this.setData({ recordConfirmVisible: false });
+    this.setData({ recordConfirmVisible: false, recordConfirmLabel: '', recordConfirmAmount: '' });
     if (resolve) resolve(!!ok);
   },
 
@@ -673,17 +715,25 @@ Page({
       return;
     }
     const name = recordQuick ? this.data.recordQuickName : this.nameOf(target);
-    let confirmText = '';
-    if (recordMode === 'pay') confirmText = `确认向 ${name} 支付 ${amount} 分？`;
-    else if (recordMode === 'charge') confirmText = `确认向 ${name} 收取 ${amount} 分？`;
-    else confirmText = `确认本次${recordDirection === 'credit' ? '应收' : '应付'} ${amount} 分？`;
-    if (recordMode === 'unspecified') {
-      if (!recordEditId) {
-        const ok = await this.askRecordConfirm(confirmText);
-        if (!ok) return;
-      }
+    const directionLabel = recordDirection === 'credit' ? '应收' : '应付';
+    let confirmContent = '';
+    let confirmLabel = '';
+    if (recordMode === 'pay') {
+      confirmContent = `确认向 ${name} 支付？`;
+      confirmLabel = '支付';
+    } else if (recordMode === 'charge') {
+      confirmContent = `确认向 ${name} 收取？`;
+      confirmLabel = '收取';
     } else {
-      const ok = await confirm.confirmSubmit('确认记账', confirmText);
+      confirmContent = '确认提交本次不指定收付？';
+      confirmLabel = directionLabel;
+    }
+    if (!(recordMode === 'unspecified' && recordEditId)) {
+      const ok = await this.askRecordConfirm({
+        content: confirmContent,
+        label: confirmLabel,
+        amount: `${amount} 分`
+      });
       if (!ok) return;
     }
 
@@ -722,9 +772,42 @@ Page({
     store.loadMore();
   },
 
+  onBatchTap(e) {
+    const batchId = e.detail && e.detail.batchId;
+    if (!batchId) return;
+    const group = (this.data.groups || []).find((g) => g.type === 'batch' && g.batchId === batchId);
+    if (group) this.showBatchDetail(group);
+  },
+
+  showBatchDetail(group) {
+    const lines = [group.title, `时间：${group.timeText || '—'}`, `应收 ${group.creditTotal} · 应付 ${group.debitTotal}`];
+    const matchings = group.matchings || [];
+    if (matchings.length) {
+      lines.push('匹配明细：');
+      matchings.forEach((m) => {
+        lines.push(`${this.nameOf(m.fromOpenid)} 付 ${this.nameOf(m.toOpenid)} ${m.amount} 分`);
+      });
+    } else {
+      lines.push('本批输入：');
+      (group.records || []).forEach((r) => lines.push(`${r.mainText} · ${r.timeText}`));
+    }
+    this.setData({ batchDetailVisible: true, batchDetailText: lines.join('\n') });
+  },
+
+  closeBatchDetail() {
+    this.setData({ batchDetailVisible: false });
+  },
+
   onRecordTap(e) {
     const record = e.detail && e.detail.record;
     if (!record) return;
+    if (record.batchId) {
+      const group = (this.data.groups || []).find((g) => g.type === 'batch' && g.batchId === record.batchId);
+      if (group) {
+        this.showBatchDetail(group);
+        return;
+      }
+    }
     const lines = [`${record.mainText}`, `时间：${record.timeText}`, `状态：${record.statusText}`];
     if (record.sourceText) lines.push(record.sourceText);
     wx.showModal({ title: '记录明细', content: lines.join('\n'), showCancel: false, confirmText: '关闭' });
