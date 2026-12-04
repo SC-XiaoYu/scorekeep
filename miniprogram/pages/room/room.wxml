@@ -77,8 +77,6 @@
         bind:respond="onChargeRespond"
         bind:cancelCharge="cancelCharge"
         bind:loadMore="loadMoreRecords"
-        bind:recordTap="onRecordTap"
-    bind:batchTap="onBatchTap"
       />
 
       <view wx:if="{{permissions.isOwner}}" class="dissolve-line" bindtap="onDissolve">
@@ -360,15 +358,6 @@
     bind:cancel="renewReject"
   ></dialog>
 
-  <!-- 模态：对账明细 -->
-  <dialog
-    visible="{{batchDetailVisible}}"
-    title="{{batchDetailTitle}}"
-    content="{{batchDetailText}}"
-    showCancel="{{false}}"
-    confirmText="知道了"
-    bind:confirm="closeBatchDetail"
-  ></dialog>
   <!-- 模态：通用二次确认 -->
   <dialog
     visible="{{actionConfirmVisible}}"

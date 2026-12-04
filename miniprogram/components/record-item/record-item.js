@@ -8,8 +8,13 @@ Component({
     showRespond: { type: Boolean, value: false },
     showCancel: { type: Boolean, value: false }
   },
+  data: { expanded: false },
   methods: {
     onTap() {
+      const record = this.data.record;
+      if (record && record.details && record.details.length) {
+        this.setData({ expanded: !this.data.expanded });
+      }
       this.triggerEvent('tap', { record: this.data.record });
     },
     onRevoke() {

@@ -123,18 +123,19 @@ function decorate() {
       r.status === 'pending_confirm' &&
       r.creatorOpenid === meOpenid &&
       r.toOpenid === meOpenid;
-    if (r.type === 'unspecified' && !r.batchId && r.status === 'effective') {
+    let details = [];
+    if (r.type === 'unspecified' && r.batchId && r.status === 'effective') {
       const batch = batchById[r.batchId];
       const matchings = (batch && batch.matchings) || [];
-      const peerLabel = r.direction === 'credit' ? '来自' : '付给';
-      const peers = matchings
+      details = matchings
         .filter((m) => (r.direction === 'credit' ? m.toOpenid === r.creatorOpenid : m.fromOpenid === r.creatorOpenid))
         .map((m) => {
           const other = r.direction === 'credit' ? m.fromOpenid : m.toOpenid;
-          return `${nameOf(other)} ${m.amount}`;
+          return `${nameOf(other)} ${m.amount} 分`;
         });
-      if (peers.length) item.sourceText = `${peerLabel} ${peers.join('、')}`;
     }
+    item.details = details;
+    item.batchLabel = r.batchId ? '对账' : '';
     return item;
   });
 

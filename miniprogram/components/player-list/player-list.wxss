@@ -1,4 +1,5 @@
 .plist {
+  margin-top: 20rpx;
   padding: 22rpx 28rpx 6rpx;
 }
 

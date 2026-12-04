@@ -14,7 +14,7 @@
   <block wx:for="{{groups}}" wx:key="key">
     <!-- 批次组：组头合计 + 整批撤回 -->
     <view wx:if="{{item.type === 'batch'}}" class="bgroup">
-      <view class="bhead" data-batchid="{{item.batchId}}" catchtap="onBatchTap">
+      <view class="bhead">
         <view class="bhead-left">
           <text class="bhead-title">{{item.title}}</text>
           <text class="tiny">应收 {{item.creditTotal}} · 应付 {{item.debitTotal}} · {{item.timeText}}</text>
@@ -26,7 +26,6 @@
         wx:for-item="rec"
         wx:key="_id"
         record="{{rec}}"
-        bind:tap="onRecordTap"
       />
     </view>
 
@@ -37,7 +36,6 @@
       showRevoke="{{item.record.canRevoke}}"
       showRespond="{{item.record.needMyConfirm}}"
       showCancel="{{item.record.canCancelCharge}}"
-      bind:tap="onRecordTap"
       bind:revoke="onRevoke"
       bind:respond="onRespond"
       bind:cancel="onCancel"

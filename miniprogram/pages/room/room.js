@@ -96,8 +96,6 @@ Page({
     recordConfirmLabel: '',
     recordConfirmAmount: '',
     discardVisible: false,
-    batchDetailVisible: false,
-    batchDetailTitle: '对账明细',
     actionConfirmVisible: false,
     actionConfirmTitle: '',
     actionConfirmContent: '',
@@ -105,7 +103,6 @@ Page({
     actionConfirmCancelText: '取消',
     actionConfirmDanger: false,
     actionConfirmShowCancel: true,
-    batchDetailText: '',
     dissolveCoolText: '',
     settleProgressText: '',
     // 弹层
@@ -807,47 +804,6 @@ Page({
 
   loadMoreRecords() {
     store.loadMore();
-  },
-
-  onBatchTap(e) {
-    const batchId = e.detail && e.detail.batchId;
-    if (!batchId) return;
-    const group = (this.data.groups || []).find((g) => g.type === 'batch' && g.batchId === batchId);
-    if (group) this.showBatchDetail(group);
-  },
-
-  showBatchDetail(group) {
-    const lines = [group.title, `时间：${group.timeText || '—'}`, `应收 ${group.creditTotal} · 应付 ${group.debitTotal}`];
-    const matchings = group.matchings || [];
-    if (matchings.length) {
-      lines.push('匹配明细：');
-      matchings.forEach((m) => {
-        lines.push(`${this.nameOf(m.fromOpenid)} 付 ${this.nameOf(m.toOpenid)} ${m.amount} 分`);
-      });
-    } else {
-      lines.push('本批输入：');
-      (group.records || []).forEach((r) => lines.push(`${r.mainText} · ${r.timeText}`));
-    }
-    this.setData({ batchDetailVisible: true, batchDetailTitle: '对账明细', batchDetailText: lines.join('\n') });
-  },
-
-  closeBatchDetail() {
-    this.setData({ batchDetailVisible: false });
-  },
-
-  onRecordTap(e) {
-    const record = e.detail && e.detail.record;
-    if (!record) return;
-    if (record.batchId) {
-      const group = (this.data.groups || []).find((g) => g.type === 'batch' && g.batchId === record.batchId);
-      if (group) {
-        this.showBatchDetail(group);
-        return;
-      }
-    }
-    const lines = [`${record.mainText}`, `时间：${record.timeText}`, `状态：${record.statusText}`];
-    if (record.sourceText) lines.push(record.sourceText);
-    this.setData({ batchDetailVisible: true, batchDetailTitle: '记录明细', batchDetailText: lines.join('\n') });
   },
 
   onRecordRevoke(e) {

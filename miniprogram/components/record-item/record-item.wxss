@@ -87,3 +87,24 @@
 .rstate-brand {
   color: var(--brand-700);
 }
+.rbatch {
+  font-size: 23rpx;
+  color: var(--ink-3);
+  margin-left: 4rpx;
+}
+
+.rdetails {
+  margin-top: 8rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6rpx;
+}
+
+.rdetail {
+  font-size: 21rpx;
+  color: var(--ink-3);
+  background: var(--line-2);
+  border-radius: 8rpx;
+  padding: 3rpx 10rpx;
+}

@@ -3,11 +3,14 @@
     <view class="rline">
       <text class="rmain {{record.strike ? 'strike' : ''}}">{{record.mainPrefix}}</text>
       <text wx:if="{{record.amountText}}" class="rmain num {{record.amountClass}} {{record.strike ? 'strike' : ''}}">{{record.amountText}}</text>
+      <text wx:if="{{record.batchLabel}}" class="rbatch">{{record.batchLabel}}</text>
+    </view>
+    <view wx:if="{{expanded && record.details.length}}" class="rdetails">
+      <text wx:for="{{record.details}}" wx:key="*this" class="rdetail">{{item}}</text>
     </view>
     <view class="rmeta">
       <text class="tiny">{{record.timeText}}</text>
       <text wx:if="{{record.statusText}}" class="rstate rstate-{{record.tone}}">· {{record.statusText}}</text>
-      <text wx:if="{{record.sourceText}}" class="rsource">· {{record.sourceText}}</text>
     </view>
   </view>
   <view class="ractions">
