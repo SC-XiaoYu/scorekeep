@@ -148,6 +148,9 @@ Page({
 
   onShow() {
     presence.pageShow();
+    // 从设置页返回时重新应用「隐藏未生效记录」等偏好
+    if (this._shownOnce) store.refresh();
+    else this._shownOnce = true;
   },
 
   // ── store → 页面

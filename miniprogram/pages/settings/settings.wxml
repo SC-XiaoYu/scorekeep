@@ -32,11 +32,30 @@
       <view class="divider-2"></view>
       <view class="switch-row">
         <view class="col">
-          <text class="set-label">显示账不平记录</text>
-          <text class="inline-tip">关闭后，记账记录中不显示账不平/撤销的对账批次</text>
+          <text class="set-label">隐藏未生效记录</text>
+          <text class="inline-tip">默认隐藏划线失效记录；可在下方选择例外显示的类型</text>
         </view>
-        <switch class="switch" checked="{{showUnbalanced}}" color="#1E8A63" bindchange="toggleUnbalanced" />
+        <switch class="switch" checked="{{hideInvalid}}" color="#1E8A63" bindchange="toggleHideInvalid" />
       </view>
+      <block wx:if="{{hideInvalid}}">
+        <view class="invalid-title">以下失效记录仍显示</view>
+        <view class="switch-row">
+          <text class="set-label">指定收款被拒/取消</text>
+          <switch class="switch" checked="{{invalidTypes.charge_invalid}}" color="#1E8A63" data-key="charge_invalid" bindchange="toggleInvalidType" />
+        </view>
+        <view class="switch-row">
+          <text class="set-label">已撤回</text>
+          <switch class="switch" checked="{{invalidTypes.revoked}}" color="#1E8A63" data-key="revoked" bindchange="toggleInvalidType" />
+        </view>
+        <view class="switch-row">
+          <text class="set-label">对账账不平撤销</text>
+          <switch class="switch" checked="{{invalidTypes.unbalanced}}" color="#1E8A63" data-key="unbalanced" bindchange="toggleInvalidType" />
+        </view>
+        <view class="switch-row">
+          <text class="set-label">其他失效</text>
+          <switch class="switch" checked="{{invalidTypes.other}}" color="#1E8A63" data-key="other" bindchange="toggleInvalidType" />
+        </view>
+      </block>
     </view>
 
     <view class="group-title">其他</view>

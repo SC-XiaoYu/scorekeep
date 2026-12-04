@@ -64,6 +64,15 @@ function nameResolver() {
   return (oid) => (oid === me ? '我' : map[oid] || '玩家');
 }
 
+function invalidTypeOf(r) {
+  if (!r) return '';
+  if (r.status === 'unbalanced_cancelled') return 'unbalanced';
+  if (r.status === 'revoked') return 'revoked';
+  if (r.type === 'charge' && (r.status === 'rejected' || r.status === 'cancelled')) return 'charge_invalid';
+  if (r.status === 'rejected' || r.status === 'cancelled') return 'other';
+  return '';
+}
+
 function decorate() {
   const now = Date.now() + api.clockOffset();
   const meOpenid = st.me ? st.me.openid : '';
@@ -145,6 +154,14 @@ function decorate() {
     return item;
   });
 
+  const hideInvalid = prefs.hideInvalid();
+  const shownInvalid = hideInvalid ? prefs.showInvalidTypes() : [];
+  st.records = st.records.filter((r) => {
+    if (!hideInvalid) return true;
+    const type = invalidTypeOf(r);
+    return !type || shownInvalid.indexOf(type) >= 0;
+  });
+
   // 批次分组：同批记录归为一组（最新在前）
   let groups = [];
   const groupIndex = {};
@@ -183,19 +200,6 @@ function decorate() {
       groups.push({ type: 'record', key: 'r_' + r._id, record: r });
     }
   }
-  if (!prefs.showUnbalanced()) {
-    groups = groups.filter(
-      (g) =>
-        !(
-          g.type === 'batch' &&
-          g.status === 'cancelled' &&
-          ['manual', 'timeout', 'all_responded'].indexOf(g.closeTrigger) >= 0
-        )
-    );
-  }
-  let visibleCount = 0;
-  for (const g of groups) visibleCount += g.type === 'batch' ? g.records.length : 1;
-  if (!prefs.showUnbalanced()) st.recordCount = visibleCount;
   st.groups = groups;
 
   st.labels = (st.room && st.room.labels) || [];

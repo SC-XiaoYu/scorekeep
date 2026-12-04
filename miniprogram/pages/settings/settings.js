@@ -9,13 +9,20 @@ const { APP_VERSION } = require('../../config');
 
 const FEEDBACK_URL = 'https://github.com/SC-XiaoYu/scorekeep/issues';
 
+function invalidTypeState() {
+  const out = {};
+  for (const t of prefs.INVALID_TYPES) out[t.key] = prefs.showInvalidType(t.key);
+  return out;
+}
+
 Page({
   data: {
     theme: 'light',
     mode: 'system',
     confirmEnabled: true,
     clearVisible: false,
-    showUnbalanced: false,
+    hideInvalid: true,
+    invalidTypes: {},
     feedbackUrl: FEEDBACK_URL,
     version: APP_VERSION
   },
@@ -25,7 +32,8 @@ Page({
       theme: theme.get(),
       mode: theme.getMode(),
       confirmEnabled: confirm.enabled(),
-      showUnbalanced: prefs.showUnbalanced()
+      hideInvalid: prefs.hideInvalid(),
+      invalidTypes: invalidTypeState()
     });
     this.offTheme = theme.onChange((t) => this.setData({ theme: t }));
   },
@@ -41,11 +49,18 @@ Page({
     toast.show('主题已切换');
   },
 
-  toggleUnbalanced(e) {
+  toggleHideInvalid(e) {
     const v = !!e.detail.value;
-    prefs.setShowUnbalanced(v);
-    this.setData({ showUnbalanced: v });
-    toast.show(v ? '已显示账不平记录' : '已隐藏账不平记录');
+    prefs.setHideInvalid(v);
+    this.setData({ hideInvalid: v });
+    toast.show(v ? '已隐藏未生效记录' : '已显示全部记录');
+  },
+
+  toggleInvalidType(e) {
+    const key = e.currentTarget.dataset.key;
+    const v = !!e.detail.value;
+    prefs.setShowInvalidType(key, v);
+    this.setData({ ['invalidTypes.' + key]: v });
   },
 
   toggleConfirm(e) {
@@ -77,7 +92,8 @@ Page({
     this.setData({
       mode: theme.getMode(),
       confirmEnabled: confirm.enabled(),
-      showUnbalanced: prefs.showUnbalanced()
+      hideInvalid: prefs.hideInvalid(),
+      invalidTypes: invalidTypeState()
     });
     toast.show('缓存已清除');
   },

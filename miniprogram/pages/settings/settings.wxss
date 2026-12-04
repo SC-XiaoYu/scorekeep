@@ -75,3 +75,9 @@
   padding: 0 8rpx;
   line-height: 1.7;
 }
+
+.invalid-title {
+  padding: 18rpx 0 6rpx;
+  font-size: 21rpx;
+  color: var(--ink-3);
+}
