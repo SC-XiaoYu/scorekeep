@@ -1,6 +1,6 @@
 <view class="amount">
   <view class="amount-main">
-    <input class="amount-input num" type="number" value="{{text}}" placeholder="0" maxlength="6" bindinput="onInput" />
+    <input class="amount-input num" type="number" value="{{text}}" placeholder="0" maxlength="6" focus="{{focus}}" bindinput="onInput" />
     <text class="amount-unit">分</text>
   </view>
   <view class="quick">

@@ -368,3 +368,26 @@
   border-radius: 16rpx;
   background: #ffffff;
 }
+/* 头像快捷记账：对象锁定卡（C-05） */
+.locked-target {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 20rpx 22rpx;
+  margin-bottom: 8rpx;
+  background: var(--brand-50);
+  border: 2rpx solid var(--brand-100);
+  border-radius: 22rpx;
+}
+
+.locked-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.locked-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 4rpx;
+}

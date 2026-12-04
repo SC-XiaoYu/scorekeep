@@ -4,7 +4,8 @@ Component({
   options: { addGlobalClass: true },
   properties: {
     value: { type: Number, value: 0 },
-    max: { type: Number, value: 999999 }
+    max: { type: Number, value: 999999 },
+    focus: { type: Boolean, value: false }
   },
   data: {
     text: ''

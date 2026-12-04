@@ -39,6 +39,13 @@ Page({
     targets: [],
     // 记账
     recordVisible: false,
+    recordQuick: false,
+    recordQuickTarget: '',
+    recordQuickName: '',
+    recordQuickAvatarColor: '#1E8A63',
+    recordQuickAvatarText: '玩',
+    recordQuickAvatarFileID: '',
+    recordFocus: false,
     recordMode: 'pay',
     recordTarget: '',
     recordAmount: 0,
@@ -429,6 +436,10 @@ Page({
     }
     this.setData({
       recordVisible: true,
+      recordQuick: false,
+      recordQuickTarget: '',
+      recordQuickName: '',
+      recordFocus: false,
       recordMode: 'pay',
       recordTarget: '',
       recordAmount: 0,
@@ -439,6 +450,65 @@ Page({
     });
   },
 
+  /** 头像快捷记账（C-05）：点其他玩家头像锁定对象，默认我支出 */
+  onPlayerTap(e) {
+    const openid = e && e.detail && e.detail.openid;
+    if (!openid) return;
+    if (openid === this._meOpenid) {
+      wx.navigateTo({ url: '/pages/me/me' });
+      return;
+    }
+    const member = (this.data.members || []).find((m) => m.openid === openid);
+    if (!member) return;
+    if (member.state === 'left' || member.isLeave) {
+      toast.show('该玩家已离场，不可记账');
+      return;
+    }
+    const room = this.data.room;
+    if (!room || room.status !== 'playing') {
+      const status = room && room.status;
+      toast.show(
+        status === 'settling'
+          ? '结算中不可记账'
+          : status === 'settled'
+            ? '房间已结算，不可记账'
+            : status === 'dissolving'
+              ? '解散投票中不可记账'
+              : '房间当前不可记账'
+      );
+      return;
+    }
+    if (!this.data.permissions.canRecord) {
+      toast.show('房间当前不可记账');
+      return;
+    }
+    this.setData(
+      {
+        recordVisible: true,
+        recordQuick: true,
+        recordQuickTarget: openid,
+        recordQuickName: member.nickName,
+        recordQuickAvatarColor: member.avatarColor,
+        recordQuickAvatarText: member.avatarText,
+        recordQuickAvatarFileID: member.avatarFileID || '',
+        recordFocus: false,
+        recordMode: 'pay',
+        recordTarget: openid,
+        recordAmount: 0,
+        recordDirection: 'credit',
+        recordEditId: '',
+        recordEditBatchId: ''
+      },
+      () => {
+        this.updatePreview();
+        // 等 sheet 动画与输入框挂载后再聚焦
+        setTimeout(() => {
+          if (this.data.recordVisible && this.data.recordQuick) this.setData({ recordFocus: true });
+        }, 320);
+      }
+    );
+  },
+
   openEditBatch() {
     const batch = this.data.activeBatch;
     if (!batch) return;
@@ -446,6 +516,9 @@ Page({
     if (!mine) return;
     this.setData({
       recordVisible: true,
+      recordQuick: false,
+      recordQuickTarget: '',
+      recordFocus: false,
       recordMode: 'unspecified',
       recordTarget: '',
       recordAmount: mine.amount,
@@ -456,20 +529,40 @@ Page({
     this.updatePreview();
   },
 
+  hideRecord() {
+    this.setData({
+      recordVisible: false,
+      recordQuick: false,
+      recordQuickTarget: '',
+      recordQuickName: '',
+      recordFocus: false
+    });
+  },
+
   closeRecord() {
     if (this.data.recordSubmitting) return;
-    if (this.data.recordAmount > 0 || this.data.recordTarget) {
+    // 快捷模式的对象是锁定的，不算「已输入」；只有金额 > 0 才提示放弃
+    const hasInput = this.data.recordAmount > 0 || (!this.data.recordQuick && this.data.recordTarget);
+    if (hasInput) {
       confirm.confirmAlways({ title: '放弃本次记账？', content: '已填写的内容不会保存。', confirmText: '放弃', cancelText: '继续填写' }).then((ok) => {
-        if (ok) this.setData({ recordVisible: false });
+        if (ok) this.hideRecord();
       });
       return;
     }
-    this.setData({ recordVisible: false });
+    this.hideRecord();
   },
 
   setRecordMode(e) {
     const mode = e.currentTarget.dataset.mode;
-    this.setData({ recordMode: mode, recordTarget: '' }, () => this.updatePreview());
+    // 头像快捷模式只允许「我支出 / 我收取」，且对象锁定
+    if (this.data.recordQuick && mode !== 'pay' && mode !== 'charge') return;
+    this.setData(
+      {
+        recordMode: mode,
+        recordTarget: this.data.recordQuick ? this.data.recordQuickTarget : ''
+      },
+      () => this.updatePreview()
+    );
   },
 
   setDirection(e) {
@@ -485,9 +578,9 @@ Page({
   },
 
   updatePreview() {
-    const { recordMode, recordTarget, recordAmount, recordDirection } = this.data;
+    const { recordMode, recordTarget, recordAmount, recordDirection, recordQuick, recordQuickName } = this.data;
     const amount = Number(recordAmount) || 0;
-    const name = recordTarget ? this.nameOf(recordTarget) : '—';
+    const name = recordQuick ? recordQuickName : recordTarget ? this.nameOf(recordTarget) : '—';
     let preview = '';
     if (recordMode === 'pay') preview = `我 付 ${name} ${amount} 分 · 提交即生效`;
     else if (recordMode === 'charge') preview = `我 收 ${name} ${amount} 分 · 等待对方确认`;
@@ -497,9 +590,10 @@ Page({
 
   async submitRecord() {
     if (this.data.recordSubmitting) return;
-    const { recordMode, recordTarget, recordAmount, recordDirection, recordEditId } = this.data;
+    const { recordMode, recordAmount, recordDirection, recordEditId, recordQuick, recordQuickTarget } = this.data;
+    const target = recordQuick ? recordQuickTarget : this.data.recordTarget;
     const amount = Number(recordAmount) || 0;
-    if (recordMode !== 'unspecified' && !recordTarget) {
+    if (recordMode !== 'unspecified' && !target) {
       toast.show(recordMode === 'pay' ? '请选择收款方' : '请选择付款方');
       return;
     }
@@ -511,7 +605,7 @@ Page({
       toast.show('积分需不超过 999999');
       return;
     }
-    const name = this.nameOf(recordTarget);
+    const name = recordQuick ? this.data.recordQuickName : this.nameOf(target);
     let confirmText = '';
     if (recordMode === 'pay') confirmText = `确认向 ${name} 支付 ${amount} 分？`;
     else if (recordMode === 'charge') confirmText = `确认向 ${name} 收取 ${amount} 分？`;
@@ -524,10 +618,10 @@ Page({
     this.setData({ recordSubmitting: true });
     try {
       if (recordMode === 'pay') {
-        await api.call('record.pay', { roomId: this.data.roomId, toOpenid: recordTarget, amount });
+        await api.call('record.pay', { roomId: this.data.roomId, toOpenid: target, amount });
         toast.success('已支付并生效');
       } else if (recordMode === 'charge') {
-        await api.call('record.chargeCreate', { roomId: this.data.roomId, fromOpenid: recordTarget, amount });
+        await api.call('record.chargeCreate', { roomId: this.data.roomId, fromOpenid: target, amount });
         toast.show('已发起收取，等待对方确认');
       } else {
         const payload = { roomId: this.data.roomId, direction: recordDirection, amount };
@@ -535,13 +629,14 @@ Page({
         await api.call('record.unspecifiedSubmit', payload);
         toast.show(recordEditId ? '已修改本次输入' : '已发起对账，30 秒内可继续输入');
       }
-      this.setData({ recordVisible: false, recordSubmitting: false });
+      this.setData({ recordSubmitting: false });
+      this.hideRecord();
       await store.refresh();
     } catch (e) {
       this.setData({ recordSubmitting: false });
       toast.error(e);
       if (e && e.code === 'ERR_BATCH_ALREADY_INPUT') {
-        this.setData({ recordVisible: false });
+        this.hideRecord();
       }
     }
   },
@@ -984,10 +1079,6 @@ Page({
 
   openNotice() {
     wx.navigateTo({ url: '/pages/disclaimer/disclaimer?mode=read' });
-  },
-
-  goMe() {
-    wx.navigateTo({ url: '/pages/me/me' });
   },
 
   closeUnbalanced() {

@@ -4,7 +4,7 @@
     <text class="tiny">{{members.length}} 人在房间</text>
   </view>
   <view wx:for="{{members}}" wx:key="openid" class="prow {{item.isLeave ? 'prow-left' : ''}}">
-    <view class="avatar {{item.isLeave ? 'avatar-left' : ''}}" style="background:{{item.avatarColor}};" data-openid="{{item.openid}}" bindtap="onAvatar">
+    <view class="avatar {{item.isLeave ? 'avatar-left' : ''}}" style="background:{{item.avatarColor}};" data-openid="{{item.openid}}" data-left="{{item.isLeave}}" bindtap="onAvatar">
       <image wx:if="{{item.avatarFileID}}" class="avatar-img" src="{{item.avatarFileID}}" mode="aspectFill"></image>
       <text wx:else>{{item.avatarText}}</text>
     </view>

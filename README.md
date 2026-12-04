@@ -16,6 +16,7 @@
 | 定时任务 | J-1~J-17：批次超时、应用续跑、撤回超时、解散超时/掉线、结算 24h/72h、24h 回收与续期、48h 强删、快照清理、日志清理、tombstone、快照续跑、撤回续跑、任务锁清理、不变量巡检 |
 | 核心算法 | 整数分金额换算、确定性贪心配平、两阶段应用（批次/撤回）、结算三段式落库、净分守恒断言、最近计分单元判定 |
 | 合规 | 三句声明原句、11 章用户须知、逐句展开、强制同意与版本化、海报固定浅色、全站只写「元」 |
+| 头像快捷记账 | 点其他玩家头像锁定对象直接记账（默认我支出 / 可切我收取、隐藏不指定、金额自动聚焦）；自己的头像进「我的」，已离场/只读态 Toast 拦截 |
 
 ## 2. 目录结构
 
@@ -60,7 +61,7 @@ scorekeep/
 npm run sync:core        # 同步 packages/core 与 cloud-lib 到小程序/云函数
 npm run check:core       # 校验双端副本与源一致
 npm run check:syntax     # JS/JSON/WXML 语法 + 页面/组件路径检查（零依赖）
-npm test                 # 86 个测试：core 单测 + 云函数集成测试 + 小程序静态冒烟
+npm test                 # 89 个测试：core 单测 + 云函数集成测试 + 小程序静态冒烟
 npm run check            # 以上全部
 ```
 
@@ -77,6 +78,7 @@ npm run check            # 以上全部
 | PRD 4.8 撤回 | `packages/core/src/revoke.js`、`actions/revoke.js`、`cloud-lib/apply.js` |
 | PRD 4.9 结算 | `actions/settle.js`、`cloud-lib/snapshot.js`（三段式） |
 | PRD 4.11 生命周期/解散 | `actions/room.js`、`cloud-lib/lifecycle.js`、`job-timer/tasks/lifecycle.js` |
+| PRD 14.6 头像快捷记账 | components/player-list 的 playerTap + pages/room 的 onPlayerTap / ecordQuick，服务端复用 ecord.pay / ecord.chargeCreate |
 | PRD 4.13 统计/历史/海报 | `actions/stats.js`、`actions/history.js`、`pages/stats`、`pages/history`、`poster-canvas` |
 | 开发文档 3 数据模型 | `cloud-lib/*`、`docs/小牌本-部署说明.md` 的集合与索引清单 |
 | 开发文档 5 算法 | `cloud-lib/reconcile.js`、`apply.js`、`snapshot.js`、`packages/core/*` |

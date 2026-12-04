@@ -53,6 +53,7 @@ test('关键页面暴露的核心方法存在（防重命名回归）', () => {
   const room = load('pages/room/room.js');
   for (const m of [
     'openRecord',
+    'onPlayerTap',
     'submitRecord',
     'openSettle',
     'submitSettle',

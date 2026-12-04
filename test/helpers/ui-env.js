@@ -28,6 +28,11 @@ function installEnv() {
     onThemeChange: () => {},
     nextTick: (fn) => fn && fn(),
     showToast: () => {},
+    navigateTo: (opts) => {
+      global.__lastNavigate = opts && opts.url;
+    },
+    navigateBack: () => {},
+    reLaunch: () => {},
     showModal: () => {},
     showLoading: () => {},
     hideLoading: () => {},
