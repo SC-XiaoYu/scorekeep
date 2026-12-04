@@ -1,0 +1,9 @@
+{
+  "name": "job-timer",
+  "version": "1.0.0",
+  "description": "小牌本 · 定时任务（J-1~J-17）",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~3.0.1"
+  }
+}

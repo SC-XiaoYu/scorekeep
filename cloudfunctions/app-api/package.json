@@ -1,0 +1,9 @@
+{
+  "name": "app-api",
+  "version": "1.0.0",
+  "description": "小牌本 · 单网关云函数（36 个 action）",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~3.0.1"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "@xiaopaiben/cloud-lib",
+  "version": "1.0.0",
+  "private": true,
+  "description": "小牌本云函数共享库（事务/校验/两阶段应用/快照/生命周期）"
+}

@@ -1,0 +1,171 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert');
+const { createHarness } = require('../helpers/harness');
+
+const batchTask = require('../../cloudfunctions/job-timer/tasks/batch');
+const revokeTask = require('../../cloudfunctions/job-timer/tasks/revoke');
+const lifecycleTask = require('../../cloudfunctions/job-timer/tasks/lifecycle');
+const settleTask = require('../../cloudfunctions/job-timer/tasks/settle');
+
+function ctxOf(h) {
+  return { db: h.db, now: h.now };
+}
+
+test('J-1 批次超时：30 秒到点自动对账（账不平整批撤销）', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.act('B', 'room.join', { code: room.code });
+  await h.act('A', 'record.unspecifiedSubmit', { roomId: room.roomId, direction: 'credit', amount: 50 });
+  h.advance(33000);
+  const out = await batchTask.run(ctxOf(h));
+  assert.strictEqual(out.J1, 1);
+  const batch = (await h.batches(room.roomId))[0];
+  assert.strictEqual(batch.status, 'cancelled');
+  assert.strictEqual(batch.diff, 50);
+  assert.strictEqual((await h.room(room.roomId)).activeBatchId, null);
+  assert.deepStrictEqual(await h.netScores(room.roomId), { A: 0, B: 0 });
+});
+
+test('J-5 / J-6：结算 24 小时超时回进行中，72 小时强制删除', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.act('B', 'room.join', { code: room.code });
+  const st = await h.act('A', 'settle.request', { roomId: room.roomId });
+  h.advance(24 * 3600000 + 1000);
+  const out = await settleTask.run(ctxOf(h));
+  assert.strictEqual(out.J5, 1);
+  const settlement = (await h.db.collection('settlements').doc(st.settlementId).get()).data;
+  assert.strictEqual(settlement.status, 'expired');
+  let roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.status, 'playing');
+  assert.ok(roomDoc.forceDeleteAt);
+
+  h.setNow(roomDoc.forceDeleteAt + 1000);
+  const out2 = await lifecycleTask.run(ctxOf(h));
+  assert.ok(out2.J6 >= 1);
+  roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.isDeleted, true);
+  assert.strictEqual(roomDoc.disbandReason, 'settle_timeout_72h');
+});
+
+test('J-7 24 小时无人在线 → 自动解散', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.act('B', 'room.join', { code: room.code });
+  await h.act('A', 'room.leave', { roomId: room.roomId });
+  await h.act('B', 'room.leave', { roomId: room.roomId });
+  h.advance(24 * 3600000 + 1000);
+  const out = await lifecycleTask.run(ctxOf(h));
+  assert.strictEqual(out.J7, 1);
+  const roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.isDeleted, true);
+  assert.strictEqual(roomDoc.disbandReason, 'auto_no_online');
+  assert.strictEqual(roomDoc.renewState, 'none');
+});
+
+test('J-8 / J-9 / J-10：24 小时发起续期 → 超时 → 48 小时强制解散', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.act('B', 'room.join', { code: room.code });
+  // 到期前 1 分钟仍有心跳 → 在线，触发续期而非回收
+  h.advance(24 * 3600000 - 60000);
+  await h.act('A', 'room.heartbeat', { roomId: room.roomId, page: 'room' });
+  await h.act('B', 'room.heartbeat', { roomId: room.roomId, page: 'room' });
+  h.advance(61000);
+  const out8 = await lifecycleTask.run(ctxOf(h));
+  assert.strictEqual(out8.J8, 1);
+  let roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.renewState, 'pending');
+  assert.deepStrictEqual([...roomDoc.pending.renew.requiredOpenids].sort(), ['A', 'B']);
+
+  const beforeRenew = await h.room(room.roomId);
+  const accepted = await h.act('A', 'room.renewRespond', { roomId: room.roomId, accept: true });
+  assert.strictEqual(accepted.status, 'pending');
+  const passed = await h.act('B', 'room.renewRespond', { roomId: room.roomId, accept: true });
+  assert.strictEqual(passed.status, 'passed');
+  roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.renewState, 'passed');
+  assert.strictEqual(roomDoc.expiresAt, beforeRenew.expiresAt + 24 * 3600000);
+  assert.strictEqual(roomDoc.hardExpiresAt, roomDoc.expiresAt + 24 * 3600000);
+});
+
+test('J-9 续期超时视为不续期，48 小时强制解散', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.act('B', 'room.join', { code: room.code });
+  h.advance(24 * 3600000 - 60000);
+  await h.act('A', 'room.heartbeat', { roomId: room.roomId, page: 'room' });
+  await h.act('B', 'room.heartbeat', { roomId: room.roomId, page: 'room' });
+  h.advance(61000);
+  await lifecycleTask.run(ctxOf(h));
+  h.advance(31 * 60000);
+  const out9 = await lifecycleTask.run(ctxOf(h));
+  assert.strictEqual(out9.J9, 1);
+  let roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.renewState, 'failed');
+  h.setNow(roomDoc.hardExpiresAt + 1000);
+  const out10 = await lifecycleTask.run(ctxOf(h));
+  assert.strictEqual(out10.J10, 1);
+  roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.disbandReason, 'force_48h');
+});
+
+test('J-3 撤回 10 分钟超时 / J-4 解散投票超时 / J-17 jobs 清理', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.act('B', 'room.join', { code: room.code });
+  await h.act('C', 'room.join', { code: room.code });
+  const rec = await h.act('A', 'record.pay', { roomId: room.roomId, toOpenid: 'B', amount: 10 });
+  const req = await h.act('A', 'revoke.request', { roomId: room.roomId, targetType: 'record', targetId: rec.recordId });
+  h.advance(11 * 60000);
+  let out = await revokeTask.run(ctxOf(h));
+  assert.strictEqual(out.J3, 1);
+  const revokeDoc = (await h.db.collection('revoke_requests').doc(req.revokeId).get()).data;
+  assert.strictEqual(revokeDoc.status, 'expired');
+  assert.strictEqual((await h.room(room.roomId)).pending.revoke, null);
+
+  // 心跳保持在线，确保解散进入投票而非「仅房主在线」直接通过
+  await h.act('A', 'room.heartbeat', { roomId: room.roomId, page: 'room' });
+  await h.act('B', 'room.heartbeat', { roomId: room.roomId, page: 'room' });
+  await h.act('C', 'room.heartbeat', { roomId: room.roomId, page: 'room' });
+  const dis = await h.act('A', 'room.dissolveRequest', { roomId: room.roomId });
+  h.advance(6 * 60000);
+  out = await revokeTask.run(ctxOf(h));
+  assert.strictEqual(out.J4, 1);
+  const disDoc = (await h.db.collection('dissolves').doc(dis.dissolveId).get()).data;
+  assert.strictEqual(disDoc.status, 'failed');
+  const roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.status, 'playing');
+  assert.ok(roomDoc.ownerDissolveCooldownUntil > h.now());
+
+  await h.db.collection('jobs').doc('job_X_1').set({
+    data: { _id: 'job_X_1', task: 'J-1', at: 1, expireAt: h.now() - 1 }
+  });
+  out = await revokeTask.run(ctxOf(h));
+  assert.ok(out.J17 >= 1);
+  const jobs = (await h.db.collection('jobs').where({}).get()).data;
+  assert.strictEqual(jobs.length, 0);
+});
+
+test('J-11 历史 7 天清理 / J-13 tombstone 30 天物理删除', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.act('B', 'room.join', { code: room.code });
+  await h.act('A', 'record.pay', { roomId: room.roomId, toOpenid: 'B', amount: 10 });
+  const st = await h.act('A', 'settle.request', { roomId: room.roomId });
+  await h.act('B', 'settle.respond', { roomId: room.roomId, settlementId: st.settlementId, accept: true });
+  assert.strictEqual((await h.db.collection('history_snapshots').where({ roomId: room.roomId }).get()).data.length, 1);
+
+  h.advance(8 * 86400000);
+  const out = await settleTask.run(ctxOf(h));
+  assert.ok(out.J11 >= 1);
+  assert.strictEqual((await h.db.collection('history_snapshots').where({ roomId: room.roomId }).get()).data.length, 0);
+
+  const dis = await h.act('A', 'room.dissolveRequest', { roomId: room.roomId });
+  assert.strictEqual(dis.kind, 'owner_settled');
+  h.advance(31 * 86400000);
+  const out2 = await lifecycleTask.run(ctxOf(h));
+  assert.ok(out2.J13 >= 1);
+  await assert.rejects(() => h.db.collection('rooms').doc(room.roomId).get());
+});
