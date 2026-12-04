@@ -1,0 +1,11 @@
+<view wx:if="{{visible}}" class="pp-mask" catchtouchmove="noop">
+  <view class="pp-card">
+    <view class="pp-title">隐私保护指引</view>
+    <view class="pp-content">为选择头像、保存结算海报，我们需要使用你的头像与相册能力。请阅读并同意《小牌本隐私保护指引》后继续。</view>
+    <button class="pp-link" open-type="openPrivacyContract" bindtap="openContract">查看《隐私保护指引》</button>
+    <view class="pp-actions">
+      <button class="pp-btn" bindtap="disagree">不同意</button>
+      <button class="pp-btn pp-primary" open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="agree">同意并继续</button>
+    </view>
+  </view>
+</view>

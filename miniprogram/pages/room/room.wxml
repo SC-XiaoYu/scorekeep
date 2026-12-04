@@ -366,4 +366,5 @@
     confirmText="知道了"
     bind:confirm="closeUnbalanced"
   ></dialog>
+  <privacy-popup id="privacy-popup" />
 </view>

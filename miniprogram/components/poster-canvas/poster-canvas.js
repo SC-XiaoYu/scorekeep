@@ -2,6 +2,7 @@
 'use strict';
 
 const time = require('../../core/time');
+const privacy = require('../../services/privacy');
 
 const LIGHT = {
   bg: '#F6F8F7',
@@ -211,6 +212,17 @@ Component({
       return s + '…';
     },
     save() {
+      // 保存相册属于隐私接口，先展示隐私保护指引
+      privacy.ensure().then((ok) => {
+        if (!ok) {
+          wx.showToast({ title: '请先同意隐私保护指引', icon: 'none' });
+          return;
+        }
+        this.saveImage();
+      });
+    },
+
+    saveImage() {
       if (!this.canvasNode) {
         this.triggerEvent('failed', { message: '海报生成失败，请重试' });
         return;

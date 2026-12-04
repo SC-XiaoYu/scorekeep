@@ -122,4 +122,5 @@
     bind:saved="onPosterSaved"
     bind:failed="onPosterFailed"
   />
+  <privacy-popup id="privacy-popup" />
 </view>

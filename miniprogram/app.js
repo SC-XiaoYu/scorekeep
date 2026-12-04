@@ -4,10 +4,21 @@
 const theme = require('./services/theme');
 const { resolveEnv, SYNC_MODE } = require('./config');
 
-/** 隐私接口首次调用前的最小授权处理（保存海报等） */
+/** 隐私接口首次调用前：优先展示页面内的同意弹窗 */
 function registerPrivacyHandler() {
   if (!wx.onNeedPrivacyAuthorization) return;
   wx.onNeedPrivacyAuthorization((resolve) => {
+    try {
+      const pages = getCurrentPages();
+      const page = pages[pages.length - 1];
+      const popup = page && page.selectComponent ? page.selectComponent('#privacy-popup') : null;
+      if (popup && popup.open) {
+        popup.open(resolve);
+        return;
+      }
+    } catch (e) {
+      // 回退到系统弹窗
+    }
     wx.showModal({
       title: '隐私保护指引',
       content: '保存海报到相册需要你同意《隐私保护指引》。',

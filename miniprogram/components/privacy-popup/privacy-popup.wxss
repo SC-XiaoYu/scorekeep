@@ -1,0 +1,78 @@
+.pp-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 999;
+  background: rgba(13, 24, 20, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 48rpx;
+  box-sizing: border-box;
+}
+
+.pp-card {
+  width: 100%;
+  max-width: 600rpx;
+  background: var(--card);
+  border-radius: 40rpx;
+  padding: 44rpx 40rpx 36rpx;
+  box-sizing: border-box;
+}
+
+.pp-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: center;
+}
+
+.pp-content {
+  margin-top: 24rpx;
+  font-size: 27rpx;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+.pp-link {
+  margin-top: 18rpx;
+  padding: 0;
+  background: transparent;
+  color: var(--brand-700);
+  font-size: 25rpx;
+  text-align: left;
+  line-height: 1.6;
+}
+
+.pp-link::after {
+  border: none;
+}
+
+.pp-actions {
+  margin-top: 32rpx;
+  display: flex;
+  gap: 20rpx;
+}
+
+.pp-btn {
+  flex: 1;
+  height: 88rpx;
+  line-height: 88rpx;
+  border-radius: 24rpx;
+  font-size: 29rpx;
+  font-weight: 600;
+  background: var(--bg);
+  color: var(--ink-2);
+  padding: 0;
+}
+
+.pp-btn::after {
+  border: none;
+}
+
+.pp-primary {
+  background: var(--brand);
+  color: var(--on-brand);
+}

@@ -4,7 +4,7 @@
   <view class="page-pad">
     <view class="card profile-card">
       <view class="form-label">头像</view>
-      <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+      <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" bindtap="onAvatarTap">
         <view class="avatar avatar-lg" style="background:{{avatarColor}};">
           <image wx:if="{{avatarFileID}}" class="avatar-img" src="{{avatarFileID}}" mode="aspectFill"></image>
           <text wx:else>{{avatarText}}</text>
@@ -28,4 +28,5 @@
       <button class="btn {{canSave ? 'btn-primary' : 'btn-soft'}}" disabled="{{!canSave || saving}}" loading="{{saving}}" bindtap="save">保存</button>
     </view>
   </view>
+  <privacy-popup id="privacy-popup" />
 </view>

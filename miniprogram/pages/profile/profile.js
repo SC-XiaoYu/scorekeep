@@ -4,6 +4,7 @@ const session = require('../../services/session');
 const theme = require('../../services/theme');
 const format = require('../../utils/format');
 const toast = require('../../utils/toast');
+const privacy = require('../../services/privacy');
 
 Page({
   data: {
@@ -29,10 +30,18 @@ Page({
       canSave: !!u.nickName
     });
     this.offTheme = theme.onChange((t) => this.setData({ theme: t }));
+    // 选择头像属于隐私接口，进入页面先完成隐私授权（已同意则直接通过）
+    privacy.ensure().catch(() => {});
   },
 
   onUnload() {
     if (this.offTheme) this.offTheme();
+  },
+
+  onAvatarTap() {
+    privacy.ensure().then((ok) => {
+      if (!ok) toast.show('请先同意隐私保护指引，或在公众平台补充头像授权');
+    });
   },
 
   onChooseAvatar(e) {

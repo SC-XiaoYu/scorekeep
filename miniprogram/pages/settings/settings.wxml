@@ -33,7 +33,11 @@
 
     <view class="group-title">其他</view>
     <view class="card">
-      <view class="list-row" bindtap="openNotice" hover-class="row-hover">
+      <button class="contact-btn" open-type="openPrivacyContract" hover-class="row-hover">
+        <text class="set-label">隐私保护指引</text>
+        <view class="arrow">›</view>
+      </button>
+      <view class="divider-2"></view>      <view class="list-row" bindtap="openNotice" hover-class="row-hover">
         <text class="set-label">用户须知</text>
         <view class="arrow">›</view>
       </view>
