@@ -30,6 +30,7 @@ const MESSAGES = {
   ERR_BATCH_ALREADY_INPUT: '本次对账你已输入，可修改或撤回后重填',
   ERR_BATCH_NOT_COLLECTING: '当前对账已结束',
   ERR_BATCH_STALE: '对账已结束，请刷新',
+  ERR_BATCH_NEED_OTHER_INPUT: '至少等待另一位玩家输入后才能对账',
   ERR_PENDING_CHARGE: '有 {n} 笔待确认收取，请先处理',
   ERR_PENDING_REVOKE: '有撤回请求待确认，请先处理',
   ERR_PENDING_BATCH: '请先完成本次对账',

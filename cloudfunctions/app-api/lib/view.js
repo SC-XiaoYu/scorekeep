@@ -184,10 +184,12 @@ function buildBatchView(batch, members) {
       return 0;
     });
 
+  const hasOtherInput = (batch.entries || []).some((e) => e.openid !== batch.initiatorOpenid);
   return {
     batchId: batch._id,
     status: batch.status,
     initiatorOpenid: batch.initiatorOpenid,
+    hasOtherInput,
     createdAt: batch.createdAt,
     deadlineAt: batch.deadlineAt,
     creditTotal: batch.creditTotal || 0,

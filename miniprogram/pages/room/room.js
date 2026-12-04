@@ -528,8 +528,12 @@ Page({
   openEditBatch() {
     const batch = this.data.activeBatch;
     if (!batch) return;
-    const mine = (batch.entries || []).find((e) => e.openid === this._meOpenid);
-    if (!mine) return;
+    const entries = batch.entries || [];
+    const mine = entries.find((e) => e.openid === this._meOpenid);
+    const initiatorEntry =
+      entries.find((e) => e.openid === batch.initiatorOpenid) || (entries.length ? entries[0] : null);
+    // 发起方选「我应付」→ 其他人默认「我应收」；反之亦然
+    const defaultDirection = initiatorEntry && initiatorEntry.direction === 'credit' ? 'debit' : 'credit';
     this.setData({
       recordVisible: true,
       recordQuick: false,
@@ -537,12 +541,17 @@ Page({
       recordFocus: false,
       recordMode: 'unspecified',
       recordTarget: '',
-      recordAmount: mine.amount,
-      recordDirection: mine.direction,
-      recordEditId: mine.recordId,
+      recordAmount: mine ? mine.amount : 0,
+      recordDirection: mine ? mine.direction : defaultDirection,
+      recordEditId: mine ? mine.recordId : '',
       recordEditBatchId: batch.batchId
     });
     this.updatePreview();
+    if (!mine) {
+      setTimeout(() => {
+        if (this.data.recordVisible) this.setData({ recordFocus: true });
+      }, 320);
+    }
   },
 
   hideRecord() {

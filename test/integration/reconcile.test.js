@@ -206,3 +206,16 @@ test('对账幂等：重复对账返回 already_closed，不重复计分', async
   assert.strictEqual(scores.A, 50);
   assert.strictEqual(scores.B, -50);
 });
+
+test('立即对账：只有发起人输入时被拒绝，其他用户输入后可对账', async () => {
+  const h = createHarness();
+  const room = await h.threePlayerRoom();
+  const a = await h.act('A', 'record.unspecifiedSubmit', { roomId: room.roomId, direction: 'debit', amount: 10 });
+  await assert.rejects(
+    () => h.act('A', 'batch.reconcile', { roomId: room.roomId, batchId: a.batchId, trigger: 'manual' }),
+    (e) => e.code === 'ERR_BATCH_NEED_OTHER_INPUT'
+  );
+  await h.act('B', 'record.unspecifiedSubmit', { roomId: room.roomId, direction: 'credit', amount: 10 });
+  const out = await h.act('A', 'batch.reconcile', { roomId: room.roomId, batchId: a.batchId, trigger: 'manual' });
+  assert.strictEqual(out.result, 'balanced');
+});

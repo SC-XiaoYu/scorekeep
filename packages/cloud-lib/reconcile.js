@@ -65,6 +65,9 @@ async function reconcileBatch(ctx, roomInput, batchInput, trigger) {
       return { result: 'empty' };
     }
 
+    if (trigger === 'manual' && !entries.some((e) => e.openid !== batch.initiatorOpenid)) {
+      throw err('ERR_BATCH_NEED_OTHER_INPUT');
+    }
     const balanced = totals.creditTotal === totals.debitTotal;
     const recordIds = entries.map((e) => e.recordId);
     const memberOpenids = balanced ? Array.from(new Set(entries.map((e) => e.openid))) : [];
