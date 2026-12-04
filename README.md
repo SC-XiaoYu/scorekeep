@@ -4,7 +4,7 @@
 
 - 前端：微信小程序原生（WXML / WXSS / JS），自定义导航、浅色 / 深色 / 跟随系统
 - 后端：微信云开发（单网关云函数 `app-api` + 每分钟定时任务 `job-timer` + 云数据库）
-- 依据文档：`docs/小牌本-打牌记账-PRD.md`（V2.1，业务唯一源）、`docs/小牌本-开发文档.md`（V1.3，实现契约）、`docs/小牌本-UI设计方案.md`（V6.0，视觉基线）
+- 依据文档（保留在本地 `docs/`，不随公开仓库发布）：PRD V2.1（业务唯一源）、开发文档 V1.3（实现契约）、UI 设计方案 V6.0（视觉基线）
 
 ## 1. 已实现范围
 
@@ -22,7 +22,8 @@
 
 ```
 scorekeep/
-├─ docs/                        # PRD、开发文档、UI 方案、原型与截图（只读参考）
+├─ docs/                        # 本地文档（不随公开仓库发布）
+├─ SETUP.md                     # 云开发部署清单（公开）
 ├─ miniprogram/                 # 小程序主体（开发者工具 miniprogramRoot）
 │  ├─ app.js / app.json / app.wxss / config.js
 │  ├─ pages/                    # 12 个页面
@@ -48,9 +49,9 @@ scorekeep/
 ### 3.1 小程序
 
 1. 用微信开发者工具导入本目录（`project.config.json` 已配置 `miniprogramRoot` 与 `cloudfunctionRoot`）。
-2. 把 `project.config.json` 的 `appid` 换成自己的小程序 AppID（当前为占位 `touristappid`）。
+2. 把 `project.config.json` 的 `appid` 换成自己的小程序 AppID（仓库中的值来自开发者工具，仅作示例）。
 3. 开通云开发，创建环境，把环境 ID 填到 `miniprogram/config.js` 的 `ENV_ID`（或按环境分别填 `ENV_MAP`）。
-4. 按 `docs/小牌本-部署说明.md` 建集合、索引与安全规则，上传并部署 `app-api`、`job-timer` 两个云函数（云端安装依赖）。
+4. 按 `SETUP.md` 建集合、索引与安全规则，上传并部署 `app-api`、`job-timer` 两个云函数（云端安装依赖）。
 5. 编译运行；首次进入会先走静默登录 → 用户须知 → 首页。
 
 > 没有真实云环境时，前端可以正常编译，但所有接口会失败；建议先跑通测试与静态检查。
@@ -78,9 +79,9 @@ npm run check            # 以上全部
 | PRD 4.8 撤回 | `packages/core/src/revoke.js`、`actions/revoke.js`、`cloud-lib/apply.js` |
 | PRD 4.9 结算 | `actions/settle.js`、`cloud-lib/snapshot.js`（三段式） |
 | PRD 4.11 生命周期/解散 | `actions/room.js`、`cloud-lib/lifecycle.js`、`job-timer/tasks/lifecycle.js` |
-| PRD 14.6 头像快捷记账 | components/player-list 的 playerTap + pages/room 的 onPlayerTap / ecordQuick，服务端复用 ecord.pay / ecord.chargeCreate |
+| PRD 14.6 头像快捷记账 | `components/player-list` 的 `playerTap` + `pages/room` 的 `onPlayerTap` / `recordQuick`，服务端复用 `record.pay` / `record.chargeCreate` |
 | PRD 4.13 统计/历史/海报 | `actions/stats.js`、`actions/history.js`、`pages/stats`、`pages/history`、`poster-canvas` |
-| 开发文档 3 数据模型 | `cloud-lib/*`、`docs/小牌本-部署说明.md` 的集合与索引清单 |
+| 开发文档 3 数据模型 | `cloud-lib/*`、`SETUP.md` 的集合与索引清单 |
 | 开发文档 5 算法 | `cloud-lib/reconcile.js`、`apply.js`、`snapshot.js`、`packages/core/*` |
 | 开发文档 6 实时同步 | `services/watch.js`（4 路 watch）、`services/room-store.js`（快照 + 增量 + 轮询降级） |
 | 开发文档 7 UI 基线 | `styles/tokens.wxss`、`theme-dark.wxss`、`components/*`、`pages/*` |
