@@ -232,15 +232,15 @@
 
   <!-- 发起结算 -->
   <sheet visible="{{settleVisible}}" title="发起结算" subtitle="需当前在房间内的其他玩家全员同意" bind:close="closeSettle">
-    <view class="kv">
-      <text class="kv-label">结算方式</text>
-      <text class="kv-value">{{settleModeText}}</text>
+    <view class="seg settle-seg">
+      <view class="seg-item {{settleChoice === 'score' ? 'active' : ''}}" data-mode="score" bindtap="pickSettleMode">只记分</view>
+      <view class="seg-item {{settleChoice === 'money' ? 'active' : ''}}" data-mode="money" bindtap="pickSettleMode">按分换算</view>
     </view>
     <view class="kv">
       <text class="kv-label">需确认</text>
       <text class="kv-value">{{settleRequiredText}}</text>
     </view>
-    <view wx:if="{{room.settleMode === 'money'}}" class="price-box">
+    <view wx:if="{{settleChoice === 'money'}}" class="price-box">
       <view class="form-label">单价（结算时可修改）</view>
       <view class="field">
         <input class="input" type="digit" value="{{settlePriceText}}" bindinput="onSettlePrice" placeholder="例如 5" placeholder-class="placeholder" />

@@ -58,6 +58,7 @@ Page({
     // 结算发起
     settleVisible: false,
     settlePriceText: '',
+    settleChoice: 'score',
     settlePlayers: [],
     settleTotalText: '',
     settleSubmitting: false,
@@ -973,7 +974,7 @@ Page({
     const priceText = this.data.room.unitPriceCents ? format.price(this.data.room.unitPriceCents) : '';
     const others = (this.data.members || []).filter((m) => m.state === 'active' && m.openid !== this._meOpenid);
     const required = others.length ? `需 ${others.length} 位在房玩家确认` : '无需他人确认，将直接生效';
-    this.setData({ settleVisible: true, settlePriceText: priceText, settleRequiredText: required }, () => this.refreshSettlePreview());
+    this.setData({ settleVisible: true, settleChoice: this.data.room.settleMode || 'score', settlePriceText: priceText, settleRequiredText: required }, () => this.refreshSettlePreview());
   },
 
   closeSettle() {
@@ -981,12 +982,18 @@ Page({
     this.setData({ settleVisible: false });
   },
 
+  pickSettleMode(e) {
+    const mode = e.currentTarget.dataset.mode;
+    if (mode !== 'score' && mode !== 'money') return;
+    this.setData({ settleChoice: mode }, () => this.refreshSettlePreview());
+  },
+
   onSettlePrice(e) {
     this.setData({ settlePriceText: String(e.detail.value || '').replace(/[^\d.]/g, '') }, () => this.refreshSettlePreview());
   },
 
   currentPriceCents() {
-    if (!this.data.room || this.data.room.settleMode !== 'money') return null;
+    if (this.data.settleChoice !== 'money') return null;
     const parsed = money.parsePriceToCents(this.data.settlePriceText);
     return parsed.ok ? parsed.cents : null;
   },
@@ -995,11 +1002,12 @@ Page({
     const room = this.data.room;
     if (!room) return;
     const price = this.currentPriceCents();
+    const mode = this.data.settleChoice;
     const players = (this.data.members || [])
       .slice()
       .sort((a, b) => b.netScore - a.netScore)
       .map((m) => {
-        const cents = room.settleMode === 'money' && price ? money.amountCents(m.netScore, price) : null;
+        const cents = mode === 'money' && price ? money.amountCents(m.netScore, price) : null;
         return {
           openid: m.openid,
           nickName: m.nickName,
@@ -1013,7 +1021,7 @@ Page({
         };
       });
     let totalText = '净分合计 0';
-    if (room.settleMode === 'money' && price) {
+    if (mode === 'money' && price) {
       const totals = money.totalsOf(this.data.members, price);
       totalText = `应收合计 ${format.yuan(totals.creditCents)} 元 = 应付合计 ${format.yuan(totals.debitCents)} 元`;
     }
@@ -1023,8 +1031,9 @@ Page({
   async submitSettle() {
     if (this.data.settleSubmitting) return;
     const room = this.data.room;
+    const mode = this.data.settleChoice;
     let unitPriceCents = null;
-    if (room.settleMode === 'money') {
+    if (mode === 'money') {
       const parsed = money.parsePriceToCents(this.data.settlePriceText);
       if (!parsed.ok) {
         toast.show(parsed.code === 'ERR_PRICE_REQUIRED' ? '请输入每分对应金额' : '金额格式不正确');
@@ -1034,7 +1043,7 @@ Page({
     }
     this.setData({ settleSubmitting: true });
     try {
-      const out = await api.call('settle.request', { roomId: this.data.roomId, unitPriceCents });
+      const out = await api.call('settle.request', { roomId: this.data.roomId, settleMode: mode, unitPriceCents });
       this.setData({ settleVisible: false, settleSubmitting: false });
       if (out.autoPassed) {
         toast.show('结算已生效');

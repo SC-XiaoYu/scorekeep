@@ -204,3 +204,27 @@ test('P1-15 历史快照保留不指定收付的归属人，且只在批次区�
   assert.strictEqual(detail.snapshot.batches.length, 1);
   assert.strictEqual(detail.snapshot.batches[0].matchings.length, 1);
 });
+test('创建房默认只记分，结算时可切换为按分换算', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.act('B', 'room.join', { code: room.code });
+  await h.act('A', 'record.pay', { roomId: room.roomId, toOpenid: 'B', amount: 10 });
+
+  const req = await h.act('A', 'settle.request', {
+    roomId: room.roomId,
+    settleMode: 'money',
+    unitPriceCents: 100
+  });
+  assert.strictEqual(req.settleMode, 'money');
+  assert.strictEqual(req.unitPriceCents, 100);
+  const roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.settleMode, 'money');
+  assert.strictEqual(roomDoc.unitPriceCents, 100);
+
+  await h.act('B', 'settle.respond', { roomId: room.roomId, settlementId: req.settlementId, accept: true });
+  const result = await h.act('A', 'settle.result', { roomId: room.roomId });
+  assert.strictEqual(result.settleMode, 'money');
+  assert.strictEqual(result.unitPriceCents, 100);
+  const a = result.players.find((p) => p.openid === 'A');
+  assert.strictEqual(a.amountCents, -1000);
+});

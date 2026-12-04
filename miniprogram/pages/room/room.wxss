@@ -410,3 +410,6 @@
 .bottom-bar {
   padding: 12rpx 32rpx calc(12rpx + env(safe-area-inset-bottom));
 }
+.settle-seg {
+  margin-bottom: 16rpx;
+}

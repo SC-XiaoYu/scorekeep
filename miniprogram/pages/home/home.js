@@ -166,7 +166,8 @@ Page({
   },
 
   openCreate() {
-    this.setData({ createVisible: true, settleMode: '', priceText: '', canCreate: false });
+    // 创建后直接进房，结算方式在发起结算时选择
+    this.create();
   },
 
   closeCreate() {
@@ -197,23 +198,10 @@ Page({
 
   async create() {
     if (this.data.creating) return;
-    const { settleMode, priceText } = this.data;
-    if (!settleMode) {
-      toast.show('请选择结算方式');
-      return;
-    }
-    let unitPriceCents = null;
-    if (settleMode === 'money') {
-      const parsed = money.parsePriceToCents(priceText);
-      if (!parsed.ok) {
-        toast.show(parsed.code === 'ERR_PRICE_REQUIRED' ? '请输入每分对应金额' : '金额格式不正确');
-        return;
-      }
-      unitPriceCents = parsed.cents;
-    }
     this.setData({ creating: true });
     try {
-      const data = await api.call('room.create', { settleMode, unitPriceCents });
+      // 默认只记分；是否换算在结算发起时决定
+      const data = await api.call('room.create', { settleMode: 'score', unitPriceCents: null });
       this.setData({ createVisible: false, creating: false });
       wx.navigateTo({ url: `/pages/room/room?roomId=${data.roomId}` });
     } catch (e) {

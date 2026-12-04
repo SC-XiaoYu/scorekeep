@@ -30,7 +30,14 @@ async function settleRequest(ctx, payload) {
   guard.assertActiveMember(me);
   guard.assertNoBlockingForSettle(room, room.memberCount || 0);
 
-  const mode = room.settleMode;
+  let mode = room.settleMode;
+  const requestedMode = payload && payload.settleMode;
+  if (requestedMode !== undefined) {
+    if (requestedMode !== SETTLE_MODE.SCORE && requestedMode !== SETTLE_MODE.MONEY) {
+      throw err('ERR_INVALID_PARAM', { reason: 'settleMode' });
+    }
+    mode = requestedMode;
+  }
   let unitPriceCents = null;
   if (mode === SETTLE_MODE.MONEY) {
     const input = payload && payload.unitPriceCents;
@@ -79,6 +86,8 @@ async function settleRequest(ctx, payload) {
     await tx.collection('rooms').doc(roomId).update({
       data: {
         status: ROOM_STATUS.SETTLING,
+        settleMode: mode,
+        unitPriceCents,
         activeSettlementId: settlementId,
         settleExpiresAt: expiresAt,
         forceDeleteAt: now + C.SETTLE_FORCE_DELETE_MS,
