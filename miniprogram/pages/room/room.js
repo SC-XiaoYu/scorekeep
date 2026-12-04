@@ -496,6 +496,7 @@ Page({
         recordTarget: openid,
         recordAmount: 0,
         recordDirection: 'credit',
+        recordPreview: `我 付 ${member.nickName} 0 分 · 提交即生效`,
         recordEditId: '',
         recordEditBatchId: ''
       },
