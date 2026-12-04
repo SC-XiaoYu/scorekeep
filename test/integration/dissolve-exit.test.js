@@ -226,3 +226,41 @@ test('结算中最后一人退出：先拒绝结算，再 all_left', async () =>
   assert.strictEqual(roomDoc.isDeleted, true);
   assert.strictEqual(roomDoc.disbandReason, 'all_left');
 });
+test('旧版本卡在 dissolving 的单人房可补做解散', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  const disId = 'dis_old_stuck';
+  await h.db.collection('dissolves').doc(disId).set({
+    data: {
+      roomId: room.roomId,
+      initiatorOpenid: 'A',
+      kind: 'owner_unsettled',
+      voters: ['A'],
+      approvedOpenids: ['A'],
+      status: 'pending',
+      createdAt: h.now(),
+      deadlineAt: h.now() + 300000,
+      resolvedAt: null,
+      failCooldownUntil: null
+    }
+  });
+  await h.db.collection('rooms').doc(room.roomId).update({
+    data: {
+      status: 'dissolving',
+      activeDissolveId: disId,
+      pending: {
+        batch: null,
+        charge: { count: 0, recordIds: [] },
+        revoke: null,
+        settlement: null,
+        dissolve: { dissolveId: disId, initiatorOpenid: 'A', voters: ['A'], approvedOpenids: ['A'], deadlineAt: h.now() + 300000, kind: 'owner_unsettled' },
+        renew: null
+      }
+    }
+  });
+  const out = await h.act('A', 'room.dissolveRequest', { roomId: room.roomId });
+  assert.strictEqual(out.autoPassed, true);
+  const roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.isDeleted, true);
+  assert.strictEqual(roomDoc.disbandReason, 'owner_unsettled');
+});

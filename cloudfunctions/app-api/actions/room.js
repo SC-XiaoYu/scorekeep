@@ -467,6 +467,29 @@ async function dissolveRequest(ctx, payload) {
   guard.assertRoom(room);
   if (room.ownerOpenid !== ctx.openid) throw err('ERR_DISSOLVE_NOT_OWNER');
 
+  // 兼容旧版本/异常中断留下的 dissolving：单人房已 passed 或仅房主一票时直接补关闭
+  if (room.status === ROOM_STATUS.DISSOLVING && room.activeDissolveId) {
+    const old = await getDoc(db, 'dissolves', room.activeDissolveId);
+    const recoverable =
+      old &&
+      old.roomId === roomId &&
+      old.initiatorOpenid === ctx.openid &&
+      (old.status === 'passed' || (old.status === 'pending' && (old.voters || []).length === 1));
+    if (recoverable) {
+      if (old.status !== 'passed') {
+        await db.collection('dissolves').doc(old._id).update({
+          data: { status: 'passed', resolvedAt: now }
+        });
+      }
+      await closeRoom(db, room, DISBAND_REASON.OWNER_UNSETTLED, now);
+      return {
+        data: { dissolveId: old._id, kind: 'owner_unsettled', voters: old.voters || [ctx.openid], autoPassed: true },
+        rev: null
+      };
+    }
+    throw err('ERR_ROOM_LOCKED');
+  }
+
   if (room.status === ROOM_STATUS.SETTLED) {
     const dissolveId = newId('dis');
     await db.collection('dissolves').doc(dissolveId).set({
