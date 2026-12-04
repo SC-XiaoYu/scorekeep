@@ -97,10 +97,16 @@ function decorate() {
     if (r.type === 'unspecified') amountClass = r.direction === 'credit' ? 'pos' : 'neg';
     else if (r.toOpenid === meOpenid) amountClass = 'pos';
     else if (r.fromOpenid === meOpenid) amountClass = 'neg';
+    let statusText = meta.text;
+    if (r.batchId) {
+      const b = batchById[r.batchId];
+      if (b && b.status === 'balanced' && r.status === 'effective') statusText = '账平';
+      else if (b && (b.status === 'collecting' || b.status === 'reconciling')) statusText = '待对账';
+    }
     const item = Object.assign({}, r, {
       mainText,
       mainPrefix: amountMatch ? amountMatch[1] : mainText,
-      statusText: meta.text,
+      statusText,
       tone: meta.tone,
       strike: meta.strike,
       timeText: format.timeText(r.createdAt, now),
@@ -136,13 +142,6 @@ function decorate() {
     }
     item.details = details;
     item.batchLabel = r.batchId ? '对账' : '';
-    let batchResultText = '';
-    if (r.batchId) {
-      const b = batchById[r.batchId];
-      if (b && b.status === 'balanced') batchResultText = '账平';
-      else if (b && b.status === 'cancelled' && b.closeTrigger === 'reinput') batchResultText = '已重新输入';
-    }
-    item.batchResultText = batchResultText;
     return item;
   });
 
