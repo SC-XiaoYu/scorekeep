@@ -1,0 +1,19 @@
+{
+  "name": "xiaopaiben",
+  "version": "0.1.0",
+  "private": true,
+  "description": "小牌本 · 打牌记账微信小程序（原生 + 云开发）",
+  "scripts": {
+    "sync:core": "node scripts/sync-core.js",
+    "check:core": "node scripts/check-core.js",
+    "test": "node --test --test-isolation=none \"test/**/*.test.js\"",
+    "test:core": "node --test --test-isolation=none \"test/core/**/*.test.js\"",
+    "test:integration": "node --test --test-isolation=none \"test/integration/**/*.test.js\"",
+    "check:syntax": "node scripts/check-syntax.js",
+    "check": "npm run check:core && npm run check:syntax && npm test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED"
+}
