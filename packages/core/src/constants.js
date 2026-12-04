@@ -91,7 +91,8 @@ const DISBAND_REASON = {
   AUTO_NO_ONLINE: 'auto_no_online',
   FORCE_48H: 'force_48h',
   SETTLE_TIMEOUT_72H: 'settle_timeout_72h',
-  CLEANUP: 'cleanup'
+  CLEANUP: 'cleanup',
+  ALL_LEFT: 'all_left'
 };
 
 // ── 常量集合导出（云函数与小程序共用）

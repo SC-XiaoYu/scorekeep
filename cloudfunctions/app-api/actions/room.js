@@ -369,6 +369,16 @@ async function exitRoom(ctx, payload) {
     await tx.collection('rooms').doc(roomId).update({ data: roomPatch });
   });
 
+  // 最后一名 active 玩家退出 → 房间自动解散，避免留下空房（用户口径 2026-12-05）
+  const fresh = await getDoc(db, 'rooms', roomId);
+  if (fresh && !fresh.isDeleted && fresh.status === ROOM_STATUS.PLAYING) {
+    const activeMembers = (await listMembers(db, roomId)).filter((m) => m.state === MEMBER_STATE.ACTIVE);
+    if (activeMembers.length === 0) {
+      await closeRoom(db, fresh, DISBAND_REASON.ALL_LEFT, now);
+      return { data: { ok: true, dissolved: true }, rev: null };
+    }
+  }
+
   await touchPresence(db, roomId, ctx.openid, 'other', now);
   // 离场撤销本人输入后，可能让剩余批次满足自动对账条件（PRD 7.4）
   try {
@@ -376,7 +386,7 @@ async function exitRoom(ctx, payload) {
   } catch (e) {
     if (!e || (e.code !== 'ERR_BATCH_STALE' && e.code !== 'ERR_ROOM_LOCKED')) console.error('[room.exit] auto reconcile', e && e.message);
   }
-  return { data: { ok: true, exited: true }, rev: null };
+  return { data: { ok: true, exited: true, dissolved: false }, rev: null };
 }
 
 // ── room.mine

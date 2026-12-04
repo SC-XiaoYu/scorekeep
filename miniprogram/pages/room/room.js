@@ -931,21 +931,21 @@ Page({
   async onDissolve() {
     const room = this.data.room;
     if (!room) return;
-    if (!this.data.permissions.canDissolve) {
-      if (this.data.dissolveCoolText) toast.show(this.data.dissolveCoolText);
-      else toast.show('当前不可解散房间');
+    // 不再用客户端 permissions 硬拦：以服务端校验为准，避免单人房/缓存导致点不动
+    if (this.data.dissolveCoolText) {
+      toast.show(this.data.dissolveCoolText);
       return;
     }
     const settled = room.status === 'settled';
-    const onlineCount = this.data.members.filter((m) => m.online && m.state === 'active').length;
-    const unsettledText =
-      onlineCount <= 1
-        ? '当前仅你在房间在线。解散后离线玩家的数据将被清空且不可恢复，确认解散？'
-        : `解散后实时数据清空且不可恢复。需当前在线玩家全票同意（在线 ${onlineCount} 人）。`;
+    const activeCount = this.data.members.filter((m) => m.state === 'active').length;
+    const sole = activeCount <= 1;
+    const unsettledText = sole
+      ? '当前仅你在房间。解散后离线玩家的数据将被清空且不可恢复，确认解散？'
+      : `解散后实时数据清空且不可恢复。需当前在线玩家全票同意（在线 ${activeCount} 人）。`;
     const ok = await confirm.confirmAlways({
       title: '解散房间',
       content: settled ? '解散后房间实时数据清空，历史快照仍保留 7 天。' : unsettledText,
-      confirmText: settled ? '确认解散' : '发起解散',
+      confirmText: settled || sole ? '确认解散' : '发起解散',
       danger: true
     });
     if (!ok) return;
@@ -1081,17 +1081,22 @@ Page({
   },
 
   async exitRoom() {
+    const room = this.data.room || {};
+    const activeCount = (this.data.members || []).filter((m) => m.state === 'active').length;
+    const sole = activeCount <= 1 && room.status !== 'settled';
     const ok = await confirm.confirmAlways({
       title: '退出房间？',
-      content: '退出后净分保留，但会取消你待确认的收取与本次对账输入。',
-      confirmText: '确认',
+      content: sole
+        ? '你是房间最后一名玩家，退出后房间将自动解散，数据不可恢复。确认退出？'
+        : '退出后净分保留，但会取消你待确认的收取与本次对账输入。',
+      confirmText: sole ? '退出并解散' : '确认',
       danger: true
     });
     if (!ok) return;
     try {
-      await api.call('room.exit', { roomId: this.data.roomId });
+      const out = await api.call('room.exit', { roomId: this.data.roomId });
       presence.stop(false);
-      toast.show('已退出房间');
+      toast.show(out && out.dissolved ? '房间已解散' : '已退出房间');
       setTimeout(() => wx.reLaunch({ url: '/pages/home/home' }), 500);
     } catch (e) {
       toast.error(e);

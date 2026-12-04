@@ -169,3 +169,24 @@ test('仅房主一人：canDissolve 可见，发起后直接 autoPassed、不进
   assert.strictEqual(roomDoc.disbandReason, 'owner_unsettled');
   assert.strictEqual(roomDoc.ownerDissolveCooldownUntil, null);
 });
+test('最后一名玩家退出时自动解散房间（单人房不再留空）', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  const out = await h.act('A', 'room.exit', { roomId: room.roomId });
+  assert.strictEqual(out.dissolved, true);
+  const roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.isDeleted, true);
+  assert.strictEqual(roomDoc.disbandReason, 'all_left');
+});
+
+test('非房主最后离开也会解散房间', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.act('B', 'room.join', { code: room.code });
+  const first = await h.act('A', 'room.exit', { roomId: room.roomId });
+  assert.strictEqual(first.dissolved, false);
+  assert.strictEqual((await h.room(room.roomId)).status, 'playing');
+  const last = await h.act('B', 'room.exit', { roomId: room.roomId });
+  assert.strictEqual(last.dissolved, true);
+  assert.strictEqual((await h.room(room.roomId)).disbandReason, 'all_left');
+});
