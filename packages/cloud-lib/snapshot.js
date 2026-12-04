@@ -175,6 +175,10 @@ async function completeSettlement(db, roomId, settlementId) {
             unitPriceCents: price
           }
         })
+        .catch((e) => {
+          // 日历是派生数据，写失败不回滚结算（旧索引/瞬时故障不应卡死房间）
+          console.error('[snapshot] daily_summaries failed', roomId, p.openid, e && (e.errMsg || e.message));
+        })
     )
   );
 

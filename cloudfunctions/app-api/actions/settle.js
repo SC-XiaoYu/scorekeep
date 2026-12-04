@@ -157,7 +157,7 @@ async function settleRespond(ctx, payload) {
           activeSettlementId: null,
           settleExpiresAt: null,
           forceDeleteAt: null,
-          pending: mergePending(room.pending, { settlement: null })
+          pending: db.command.set(mergePending(room.pending, { settlement: null }))
         }
       });
       return;
@@ -168,9 +168,11 @@ async function settleRespond(ctx, payload) {
     await tx.collection('settlements').doc(settlementId).update({ data: { approvedOpenids: approved } });
     await tx.collection('rooms').doc(roomId).update({
       data: {
-        pending: mergePending(room.pending, {
-          settlement: Object.assign({}, room.pending.settlement, { approvedOpenids: approved })
-        })
+        pending: db.command.set(
+          mergePending(room.pending, {
+            settlement: Object.assign({}, room.pending.settlement, { approvedOpenids: approved })
+          })
+        )
       }
     });
   });

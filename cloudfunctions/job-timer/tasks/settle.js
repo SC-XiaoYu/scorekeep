@@ -9,7 +9,7 @@ const { sumScores } = require('../core/score');
 async function run(ctx) {
   const db = ctx.db;
   const now = ctx.now();
-  const out = { J5: 0, J11: 0, J12: 0, J14: 0, J15: 0 };
+  const out = { J5: 0, J11: 0, J12: 0, J14: 0, J15: 0, J19: 0 };
 
   // J-5 结算 24h 超时：房间回 playing，保留 forceDeleteAt 供 72h 强删
   const expired = await db
@@ -51,6 +51,24 @@ async function run(ctx) {
       out.J15 += 1;
     } catch (e) {
       console.error('[J-15] failed', st._id, e && e.message);
+    }
+  }
+
+  // J-19 结算定稿兜底：pending 但已全票（含 0 人确认）却未定稿
+  const pendingAll = await db.collection('settlements').where({ status: 'pending' }).limit(20).get();
+  for (const st of (pendingAll && pendingAll.data) || []) {
+    try {
+      const approved = st.approvedOpenids || [];
+      const required = st.requiredOpenids || [];
+      if (!required.every((oid) => approved.indexOf(oid) >= 0)) continue;
+      if (st.expiresAt && st.expiresAt <= now) continue;
+      const room = await getDoc(db, 'rooms', st.roomId);
+      if (!room || room.isDeleted || room.status !== C.ROOM_STATUS.SETTLING) continue;
+      if (room.activeSettlementId !== st._id) continue;
+      await completeSettlement(db, st.roomId, st._id);
+      out.J19 += 1;
+    } catch (e) {
+      console.error('[J-19] failed', st._id, e && e.message);
     }
   }
 

@@ -225,3 +225,16 @@ test('J-18 空房兜底：activeCount=0 且无 active 成员时补做 all_left',
   assert.strictEqual(roomDoc.isDeleted, true);
   assert.strictEqual(roomDoc.disbandReason, 'all_left');
 });
+test('J-19 已全票但未定稿的结算会被补跑', async () => {
+  const h = createHarness();
+  const room = await h.act('A', 'room.create', { settleMode: 'score' });
+  await h.act('B', 'room.join', { code: room.code });
+  const st = await h.act('A', 'settle.request', { roomId: room.roomId });
+  await h.db.collection('settlements').doc(st.settlementId).update({ data: { approvedOpenids: ['B'] } });
+
+  const out = await settleTask.run(ctxOf(h));
+  assert.strictEqual(out.J19, 1);
+  const roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.status, 'settled');
+  assert.strictEqual((await h.db.collection('settlements').doc(st.settlementId).get()).data.status, 'passed');
+});

@@ -631,7 +631,7 @@ async function dissolveRespond(ctx, payload) {
       if (all) {
         passed = true;
         await tx.collection('rooms').doc(roomId).update({
-          data: { pending: Object.assign({}, room.pending || {}, { dissolve: null }) }
+          data: { pending: db.command.set(Object.assign({}, room.pending || {}, { dissolve: null })) }
         });
       }
     } else {
@@ -644,7 +644,7 @@ async function dissolveRespond(ctx, payload) {
           status: ROOM_STATUS.PLAYING,
           activeDissolveId: null,
           ownerDissolveCooldownUntil: now + C.DISSOLVE_COOLDOWN_MS,
-          pending: Object.assign({}, room.pending || {}, { dissolve: null })
+          pending: db.command.set(Object.assign({}, room.pending || {}, { dissolve: null }))
         }
       });
     }
@@ -686,7 +686,7 @@ async function renewRespond(ctx, payload) {
       await tx.collection('rooms').doc(roomId).update({
         data: {
           renewState: 'failed',
-          pending: Object.assign({}, room.pending, { renew: null })
+          pending: db.command.set(Object.assign({}, room.pending, { renew: null }))
         }
       });
       return;
@@ -700,15 +700,17 @@ async function renewRespond(ctx, payload) {
           renewState: 'passed',
           expiresAt: (room.expiresAt || now) + C.ROOM_TTL_MS,
           hardExpiresAt: (room.expiresAt || now) + C.ROOM_TTL_MS + C.HARD_TTL_EXTRA_MS,
-          pending: Object.assign({}, room.pending, { renew: null })
+          pending: db.command.set(Object.assign({}, room.pending, { renew: null }))
         }
       });
     } else {
       await tx.collection('rooms').doc(roomId).update({
         data: {
-          pending: Object.assign({}, room.pending, {
-            renew: Object.assign({}, renew, { approvedOpenids: approved })
-          })
+          pending: db.command.set(
+            Object.assign({}, room.pending, {
+              renew: Object.assign({}, renew, { approvedOpenids: approved })
+            })
+          )
         }
       });
     }

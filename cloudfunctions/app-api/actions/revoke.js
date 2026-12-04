@@ -161,7 +161,7 @@ async function revokeRespond(ctx, payload) {
       await tx.collection('rooms').doc(roomId).update({
         data: {
           activeRevokeId: null,
-          pending: mergePending(room.pending, { revoke: null })
+          pending: db.command.set(mergePending(room.pending, { revoke: null }))
         }
       });
       return;
@@ -173,9 +173,11 @@ async function revokeRespond(ctx, payload) {
       await tx.collection('revoke_requests').doc(revokeId).update({ data: { approvedOpenids: approved } });
       await tx.collection('rooms').doc(roomId).update({
         data: {
-          pending: mergePending(room.pending, {
-            revoke: Object.assign({}, room.pending.revoke, { approvedOpenids: approved })
-          })
+          pending: db.command.set(
+            mergePending(room.pending, {
+              revoke: Object.assign({}, room.pending.revoke, { approvedOpenids: approved })
+            })
+          )
         }
       });
       return;
@@ -200,7 +202,7 @@ async function revokeRespond(ctx, payload) {
     await tx.collection('rooms').doc(roomId).update({
       data: {
         activeRevokeId: null,
-        pending: mergePending(room.pending, { revoke: null })
+        pending: db.command.set(mergePending(room.pending, { revoke: null }))
       }
     });
   });
@@ -232,7 +234,7 @@ async function revokeCancel(ctx, payload) {
     await tx.collection('rooms').doc(roomId).update({
       data: {
         activeRevokeId: null,
-        pending: mergePending(room.pending, { revoke: null })
+        pending: db.command.set(mergePending(room.pending, { revoke: null }))
       }
     });
   });
