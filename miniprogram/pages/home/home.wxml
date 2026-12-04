@@ -1,16 +1,17 @@
-<view class="page theme-{{theme}} home-page">
+<view class="page theme-{{theme}} home-page" style="padding-top: {{statusBarHeight}}px;">
+  <view class="home-head">
+    <view class="user" bindtap="goMe" hover-class="user-hover">
+      <view class="avatar" style="background:{{avatarColor}};">
+        <image wx:if="{{user.avatarFileID}}" class="avatar-img" src="{{user.avatarFileID}}" mode="aspectFill"></image>
+        <text wx:else>{{avatarText}}</text>
+      </view>
+      <text class="nick ellipsis">{{displayNick || '微信用户'}}</text>
+    </view>
+  </view>
+
   <view class="brand-block">
     <view class="brand-title">小牌本</view>
     <view class="brand-sub">简约打牌记账</view>
-  </view>
-
-  <view class="user-row" bindtap="goMe" hover-class="user-hover">
-    <view class="avatar" style="background:{{avatarColor}};">
-      <image wx:if="{{user.avatarFileID}}" class="avatar-img" src="{{user.avatarFileID}}" mode="aspectFill"></image>
-      <text wx:else>{{avatarText}}</text>
-    </view>
-    <text class="nick ellipsis">{{displayNick || '微信用户'}}</text>
-    <text class="user-arrow">›</text>
   </view>
 
   <view class="home-body">

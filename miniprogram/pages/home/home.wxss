@@ -6,8 +6,36 @@
   box-sizing: border-box;
 }
 
+.home-head {
+  padding-top: 48rpx;
+}
+
+.user {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  max-width: 100%;
+}
+
+.user .avatar {
+  width: 72rpx;
+  height: 72rpx;
+  font-size: 28rpx;
+}
+
+.nick {
+  font-size: 27rpx;
+  font-weight: 500;
+  color: var(--ink);
+  max-width: 300rpx;
+}
+
+.user-hover {
+  opacity: 0.8;
+}
+
 .brand-block {
-  padding-top: calc(24rpx + env(safe-area-inset-top));
+  margin-top: 72rpx;
 }
 
 .brand-title {
@@ -25,38 +53,6 @@
   letter-spacing: 2rpx;
 }
 
-/* V6.2：用户区位于品牌标题下方（间距 18px），右侧 › */
-.user-row {
-  margin-top: 36rpx;
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-  max-width: 100%;
-}
-
-.user-row .avatar {
-  width: 72rpx;
-  height: 72rpx;
-  font-size: 28rpx;
-}
-
-.nick {
-  font-size: 27rpx;
-  font-weight: 500;
-  color: var(--ink);
-  max-width: 300rpx;
-}
-
-.user-arrow {
-  font-size: 32rpx;
-  line-height: 1;
-  color: var(--ink-3);
-}
-
-.user-hover {
-  opacity: 0.8;
-}
-
 .home-body {
   flex: 1;
   display: flex;
@@ -66,7 +62,7 @@
 
 /* 主按钮：80 高 / 20 圆角 / 整行宽（V6 §5.3） */
 .create-card {
-  margin-top: 40rpx;
+  margin-top: 56rpx;
   height: 160rpx;
   border-radius: 40rpx;
   background: var(--brand);
@@ -146,15 +142,16 @@
 }
 
 .join-input {
-  flex: 1;
+  flex: 1 1 0;
+  width: 0;
   min-width: 0;
   height: 92rpx;
   background: var(--bg);
   border: 2rpx solid transparent;
   border-radius: 24rpx;
-  padding: 0 24rpx;
-  font-size: 30rpx;
-  letter-spacing: 4rpx;
+  padding: 0 20rpx;
+  font-size: 28rpx;
+  letter-spacing: 2rpx;
   color: var(--ink);
 }
 
@@ -165,13 +162,14 @@
 }
 
 .join-btn {
-  width: 196rpx;
+  flex: 0 0 174rpx;
+  width: 174rpx;
   height: 92rpx;
   flex-shrink: 0;
   border-radius: 20rpx;
   padding: 0;
   line-height: 1;
-  font-size: 27rpx;
+  font-size: 26rpx;
   font-weight: 600;
   background: var(--line-2);
   color: var(--ink-3);
@@ -190,7 +188,9 @@
 /* 扫码次按钮 */
 .scan-btn {
   margin-top: 20rpx;
+  width: 100%;
   height: 92rpx;
+  padding: 0;
   border-radius: 24rpx;
   background: var(--card);
   color: var(--ink);

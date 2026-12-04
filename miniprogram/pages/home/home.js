@@ -19,6 +19,7 @@ Page({
     avatarColor: '#1E8A63',
     avatarText: '微',
     displayNick: '微信用户',
+    statusBarHeight: 20,
     joinCode: '',
     joinFocus: false,
     canJoin: false,
@@ -32,7 +33,14 @@ Page({
 
   onLoad(query) {
     const q = query || {};
-    this.setData({ theme: theme.get() });
+    let statusBarHeight = 20;
+    try {
+      const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+      statusBarHeight = info.statusBarHeight || 20;
+    } catch (e) {
+      statusBarHeight = 20;
+    }
+    this.setData({ theme: theme.get(), statusBarHeight });
     this.offTheme = theme.onChange((t) => this.setData({ theme: t }));
     this.syncUser();
     if (!session.user()) {
