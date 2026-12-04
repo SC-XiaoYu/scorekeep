@@ -1,0 +1,117 @@
+# 小牌本 · 打牌记账
+
+简约扁平化的打牌记账微信小程序。产品只做一件事：把打牌过程中的分数收付记清楚，打完统一结算。
+
+- 前端：微信小程序原生（WXML / WXSS / JS），自定义导航、浅色 / 深色 / 跟随系统
+- 后端：微信云开发（单网关云函数 `app-api` + 每分钟定时任务 `job-timer` + 云数据库）
+- 依据文档：`docs/小牌本-打牌记账-PRD.md`（V2.1，业务唯一源）、`docs/小牌本-开发文档.md`（V1.3，实现契约）、`docs/小牌本-UI设计方案.md`（V6.0，视觉基线）
+
+## 1. 已实现范围
+
+| 维度 | 内容 |
+| --- | --- |
+| 页面 | 12 个路由页：启动 / 用户须知 / 首页 / 房间 / 我的 / 修改资料 / 加入过的房间 / 统计日历 / 当日列表 / 历史详情与只读报表 / 系统设置 / 关于 |
+| 组件 | 12 个：`nav-bar` `sheet` `dialog` `room-card` `player-list` `record-list` `record-item` `batch-panel` `amount-input` `calendar` `empty-state` `poster-canvas` |
+| 云函数 action | 36 个：会话 4、房间 10、记账 8、对账 3、撤回 3、结算 3、统计 2、历史 3 |
+| 定时任务 | J-1~J-17：批次超时、应用续跑、撤回超时、解散超时/掉线、结算 24h/72h、24h 回收与续期、48h 强删、快照清理、日志清理、tombstone、快照续跑、撤回续跑、任务锁清理、不变量巡检 |
+| 核心算法 | 整数分金额换算、确定性贪心配平、两阶段应用（批次/撤回）、结算三段式落库、净分守恒断言、最近计分单元判定 |
+| 合规 | 三句声明原句、11 章用户须知、逐句展开、强制同意与版本化、海报固定浅色、全站只写「元」 |
+
+## 2. 目录结构
+
+```
+scorekeep/
+├─ docs/                        # PRD、开发文档、UI 方案、原型与截图（只读参考）
+├─ miniprogram/                 # 小程序主体（开发者工具 miniprogramRoot）
+│  ├─ app.js / app.json / app.wxss / config.js
+│  ├─ pages/                    # 12 个页面
+│  ├─ components/               # 12 个组件
+│  ├─ services/                 # api / watch / room-store / session / theme / presence
+│  ├─ utils/                    # notice / toast / format / confirm / storage / uuid
+│  ├─ styles/                   # tokens / theme-dark / common
+│  └─ core/                     # ⚠ 由 scripts/sync-core.js 生成，勿手改
+├─ cloudfunctions/
+│  ├─ app-api/                  # 单网关云函数（index.js + actions/* + lib/* + core/*）
+│  └─ job-timer/                # 定时任务（index.js + tasks/* + lib/* + core/*）
+├─ packages/
+│  ├─ core/src/                 # 双端共享纯逻辑（唯一源）
+│  └─ cloud-lib/                # 云函数共享库（唯一源）
+├─ scripts/                     # sync-core / check-core / check-syntax
+├─ test/                        # 单元测试（core）+ 集成测试（内存数据库）
+├─ project.config.json          # 开发者工具项目配置（miniprogramRoot / cloudfunctionRoot）
+└─ README.md
+```
+
+## 3. 本地运行
+
+### 3.1 小程序
+
+1. 用微信开发者工具导入本目录（`project.config.json` 已配置 `miniprogramRoot` 与 `cloudfunctionRoot`）。
+2. 把 `project.config.json` 的 `appid` 换成自己的小程序 AppID（当前为占位 `touristappid`）。
+3. 开通云开发，创建环境，把环境 ID 填到 `miniprogram/config.js` 的 `ENV_ID`（或按环境分别填 `ENV_MAP`）。
+4. 按 `docs/小牌本-部署说明.md` 建集合、索引与安全规则，上传并部署 `app-api`、`job-timer` 两个云函数（云端安装依赖）。
+5. 编译运行；首次进入会先走静默登录 → 用户须知 → 首页。
+
+> 没有真实云环境时，前端可以正常编译，但所有接口会失败；建议先跑通测试与静态检查。
+
+### 3.2 脚本
+
+```bash
+npm run sync:core        # 同步 packages/core 与 cloud-lib 到小程序/云函数
+npm run check:core       # 校验双端副本与源一致
+npm run check:syntax     # JS/JSON/WXML 语法 + 页面/组件路径检查（零依赖）
+npm test                 # 78 个测试：core 单测 + 云函数集成测试
+npm run check            # 以上全部
+```
+
+依赖只有 Node ≥ 18；测试使用 Node 内置 `node:test`，无需安装依赖。
+在本机受限环境下测试使用 `--test-isolation=none`（避免子进程被沙箱拦截）；普通环境可去掉该参数。
+
+## 4. 与文档的对应关系
+
+| 文档 | 落地位置 |
+| --- | --- |
+| PRD 2.3 不变量 | `packages/core/src/score.js`（Σ=0）、`matching.js`（账平才匹配）、`test/integration/*` 逐条验证 |
+| PRD 4.6 三种记账 | `actions/record.js` + `pages/room` 记账 sheet |
+| PRD 4.7 对账批次 | `packages/core/src/matching.js`、`cloud-lib/reconcile.js`、`actions/batch.js`、`components/batch-panel` |
+| PRD 4.8 撤回 | `packages/core/src/revoke.js`、`actions/revoke.js`、`cloud-lib/apply.js` |
+| PRD 4.9 结算 | `actions/settle.js`、`cloud-lib/snapshot.js`（三段式） |
+| PRD 4.11 生命周期/解散 | `actions/room.js`、`cloud-lib/lifecycle.js`、`job-timer/tasks/lifecycle.js` |
+| PRD 4.13 统计/历史/海报 | `actions/stats.js`、`actions/history.js`、`pages/stats`、`pages/history`、`poster-canvas` |
+| 开发文档 3 数据模型 | `cloud-lib/*`、`docs/小牌本-部署说明.md` 的集合与索引清单 |
+| 开发文档 5 算法 | `cloud-lib/reconcile.js`、`apply.js`、`snapshot.js`、`packages/core/*` |
+| 开发文档 6 实时同步 | `services/watch.js`（4 路 watch）、`services/room-store.js`（快照 + 增量 + 轮询降级） |
+| 开发文档 7 UI 基线 | `styles/tokens.wxss`、`theme-dark.wxss`、`components/*`、`pages/*` |
+| UI 方案 V6.0 | 12 路由页、内联对账卡片、付款方不可关闭模态、结算结果视图、海报版式 |
+
+## 5. 关键设计说明
+
+- **唯一事实源**：`records` 是记账事实，`room_members.netScore` 是物化缓存；所有改净分的路径都在事务内并做守恒断言。
+- **两阶段应用**：对账与撤回先落结果与游标（阶段 1），再按 ≤10 条切片幂等推进（阶段 2），由 `job-timer` 续跑，避免 50 人批次超出事务上限。
+- **结算三段式**：加锁 → 写历史快照与每日汇总 → 定稿，任一段失败可重放。
+- **房间状态只存 5 个真状态**：`对账中 / 解散冷却中 / 已解散` 等标签由 `core/label.js` 派生，避免双写冲突。
+- **客户端只读**：所有写入走云函数，数据权限收紧到「成员可读 4 个集合、其余禁止」。
+- **「撤回待确认」是派生展示态**：不写记录状态，只由 `rooms.pending.revoke.targetIds` 命中，避免批量回写。
+
+## 6. 待真机 / 真实环境验证
+
+以下事项依赖真实云环境或真机，代码已按契约实现并提供降级路径，但本仓库未执行实测：
+
+1. **数据库安全规则**：4 个 watch 集合的 `get()` 跨文档规则需在控制台按当前语法验证；不通过时把 `miniprogram/config.js` 的 `SYNC_MODE` 改为 `'poll'`（5 秒轮询，业务代码不变）。
+2. **小程序码**：邀请弹窗当前展示房号 + 复制 + 分享卡片。要显示可扫的小程序码，需在云函数中调用 `cloud.openapi.wxacode.getUnlimited` 并把图片临时地址回填到邀请弹窗（需要已发布的 AppID 与相应权限）；普通二维码无法直接打开小程序，故未做客户端生成。
+3. **昵称内容安全**：优先调用 `security.msgSecCheck`，未开通时降级为本地词表 + 字符集校验。
+4. **海报 canvas 2d**：需 iOS / Android 真机验证 DPR、导出与相册授权；组件内已按 §7.9 版式硬编码浅色。
+5. **定时触发器**：`job-timer/config.json` 为每分钟触发；需在云开发控制台确认触发器已生效。
+6. **大房间性能**：50 人批次、>100 条记录、>2000 条记录的分页与快照策略已按文档实现，未做压测。
+
+## 7. 明确不做
+
+- 任何支付、充值、提现、转账、代扣能力；全站不出现 ¥ / $
+- 牌局、玩法、算分规则、撮合、抽成
+- 修改计分（等价「撤回最近一笔 + 重新提交」）
+- 历史列表深链（仅结算结果 token 报表）
+- 深色海报、跨设备同步 / 备份
+
+## 8. 数据与隐私
+
+仅使用微信 OpenID 识别用户，保存用户主动填写的头像与昵称；不收集通讯录、位置、手机号。逐笔明细保留 7 天、每日汇总长期保留、房间解散后实时数据清空且历史快照保留 7 天。海报与分享会把结果带出小程序，分享报表已脱敏（无 openid、无逐笔、无头像），7 天失效。

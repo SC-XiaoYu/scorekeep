@@ -1,0 +1,12 @@
+node_modules/
+miniprogram_npm/
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+coverage/
+.idea/
+.vscode/
+project.private.config.json
+cloudfunctions/*/node_modules/
