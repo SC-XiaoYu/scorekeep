@@ -136,6 +136,13 @@ function decorate() {
     }
     item.details = details;
     item.batchLabel = r.batchId ? '对账' : '';
+    let batchResultText = '';
+    if (r.batchId) {
+      const b = batchById[r.batchId];
+      if (b && b.status === 'balanced') batchResultText = '账平';
+      else if (b && b.status === 'cancelled' && b.closeTrigger === 'reinput') batchResultText = '已重新输入';
+    }
+    item.batchResultText = batchResultText;
     return item;
   });
 

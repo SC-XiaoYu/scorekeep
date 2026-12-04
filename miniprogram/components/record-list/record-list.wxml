@@ -16,8 +16,8 @@
     <view wx:if="{{item.type === 'batch'}}" class="bgroup">
       <view class="bhead">
         <view class="bhead-left">
-          <text class="bhead-title">{{item.title}}</text>
-          <text class="tiny">应收 {{item.creditTotal}} · 应付 {{item.debitTotal}} · {{item.timeText}}</text>
+          <text class="bhead-title">本次对账</text>
+          <text class="tiny">{{item.timeText}} · 应收 {{item.creditTotal}} · 应付 {{item.debitTotal}}</text>
         </view>
         <view wx:if="{{item.canRevoke}}" class="ract ract-danger" catchtap="onRevokeBatch" data-batchid="{{item.batchId}}">撤回本批</view>
       </view>
