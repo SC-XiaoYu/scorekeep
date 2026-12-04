@@ -71,3 +71,19 @@
 .rmain.neg {
   color: var(--neg);
 }
+.rstate {
+  font-size: 21rpx;
+  color: var(--ink-3);
+}
+
+.rstate-warn {
+  color: var(--warn);
+}
+
+.rstate-danger {
+  color: var(--danger);
+}
+
+.rstate-brand {
+  color: var(--brand-700);
+}

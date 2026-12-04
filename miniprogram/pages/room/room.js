@@ -6,7 +6,6 @@ const store = require('../../services/room-store');
 const theme = require('../../services/theme');
 const presence = require('../../services/presence');
 const toast = require('../../utils/toast');
-const confirm = require('../../utils/confirm');
 const format = require('../../utils/format');
 const time = require('../../core/time');
 const money = require('../../core/money');
@@ -99,6 +98,13 @@ Page({
     discardVisible: false,
     batchDetailVisible: false,
     batchDetailTitle: '对账明细',
+    actionConfirmVisible: false,
+    actionConfirmTitle: '',
+    actionConfirmContent: '',
+    actionConfirmConfirmText: '确认',
+    actionConfirmCancelText: '取消',
+    actionConfirmDanger: false,
+    actionConfirmShowCancel: true,
     batchDetailText: '',
     dissolveCoolText: '',
     settleProgressText: '',
@@ -667,6 +673,36 @@ Page({
     this.setData({ recordPreview: preview });
   },
 
+  askConfirm(opts) {
+    const o = opts || {};
+    return new Promise((resolve) => {
+      this._actionConfirmResolve = resolve;
+      this.setData({
+        actionConfirmVisible: true,
+        actionConfirmTitle: o.title || '提示',
+        actionConfirmContent: o.content || '',
+        actionConfirmConfirmText: o.confirmText || '确认',
+        actionConfirmCancelText: o.cancelText || '取消',
+        actionConfirmDanger: !!o.danger,
+        actionConfirmShowCancel: o.showCancel !== false
+      });
+    });
+  },
+
+  onActionConfirm() {
+    this.finishActionConfirm(true);
+  },
+
+  onActionConfirmCancel() {
+    this.finishActionConfirm(false);
+  },
+
+  finishActionConfirm(ok) {
+    const resolve = this._actionConfirmResolve;
+    this._actionConfirmResolve = null;
+    this.setData({ actionConfirmVisible: false });
+    if (resolve) resolve(!!ok);
+  },
   askRecordConfirm(opts) {
     const o = typeof opts === 'string' ? { content: opts } : opts || {};
     return new Promise((resolve) => {
@@ -821,7 +857,7 @@ Page({
   },
 
   async requestRevokeRecord(record) {
-    const ok = await confirm.confirmAlways({
+    const ok = await this.askConfirm({
       title: '撤回这笔计分？',
       content: `「${record.mainText}」\n需相关玩家确认，全部同意后才会回退净分。`,
       confirmText: '确认撤回'
@@ -839,7 +875,7 @@ Page({
   async requestRevokeBatch(e) {
     const batchId = e.detail && e.detail.batchId;
     if (!batchId) return;
-    const ok = await confirm.confirmAlways({
+    const ok = await this.askConfirm({
       title: '撤回本批对账？',
       content: '整批计分将回退，匹配作废。需所有净分受影响的玩家确认。',
       confirmText: '确认撤回'
@@ -895,7 +931,7 @@ Page({
   async cancelCharge(e) {
     const record = e.detail && e.detail.record;
     if (!record) return;
-    const ok = await confirm.confirmAlways({ title: '取消本次收取？', content: '取消后对方无需处理，净分不变。', confirmText: '取消请求' });
+    const ok = await this.askConfirm({ title: '取消本次收取？', content: '取消后对方无需处理，净分不变。', confirmText: '取消请求' });
     if (!ok) return;
     try {
       await api.call('record.chargeCancel', { roomId: this.data.roomId, recordId: record._id });
@@ -912,7 +948,7 @@ Page({
     if (!batch) return;
     const mine = (batch.entries || []).find((e) => e.openid === this._meOpenid);
     if (mine) {
-      const ok = await confirm.confirmAlways({
+      const ok = await this.askConfirm({
         title: '标记无输赢',
         content: '将清除你的本次输入，确定无输赢？',
         confirmText: '确认'
@@ -931,7 +967,7 @@ Page({
   async onReinput() {
     const batch = this.data.activeBatch;
     if (!batch) return;
-    const ok = await confirm.confirmAlways({
+    const ok = await this.askConfirm({
       title: '取消本次对账？',
       content: '所有人已输入的内容将清空，不影响净分。',
       confirmText: '确认'
@@ -1082,7 +1118,7 @@ Page({
     const unsettledText = sole
       ? '当前仅你在房间。解散后离线玩家的数据将被清空且不可恢复，确认解散？'
       : `解散后实时数据清空且不可恢复。需当前在线玩家全票同意（在线 ${activeCount} 人）。`;
-    const ok = await confirm.confirmAlways({
+    const ok = await this.askConfirm({
       title: '解散房间',
       content: settled ? '解散后房间实时数据清空，历史快照仍保留 7 天。' : unsettledText,
       confirmText: settled || sole ? '确认解散' : '发起解散',
@@ -1199,22 +1235,16 @@ Page({
     wx.navigateTo({ url: `/pages/history/history?roomId=${this.data.roomId}` });
   },
 
-  onBack() {
+  async onBack() {
     const room = this.data.room;
     if (room && room.status !== 'settled') {
-      confirm
-        .confirmAlways({
-          title: '离开房间？',
-          content: '离开不退出成员身份，房号与净分保留，可随时回来。',
-          confirmText: '确认',
-          cancelText: '继续记账'
-        })
-        .then((ok) => {
-          if (!ok) return;
-          presence.stop(true);
-          wx.navigateBack({ fail: () => wx.reLaunch({ url: '/pages/home/home' }) });
-        });
-      return;
+      const ok = await this.askConfirm({
+        title: '离开房间？',
+        content: '离开不退出成员身份，房号与净分保留，可随时回来。',
+        confirmText: '确认',
+        cancelText: '继续记账'
+      });
+      if (!ok) return;
     }
     presence.stop(true);
     wx.navigateBack({ fail: () => wx.reLaunch({ url: '/pages/home/home' }) });
@@ -1224,7 +1254,7 @@ Page({
     const room = this.data.room || {};
     const activeCount = (this.data.members || []).filter((m) => m.state === 'active').length;
     const sole = activeCount <= 1 && room.status !== 'settled';
-    const ok = await confirm.confirmAlways({
+    const ok = await this.askConfirm({
       title: '退出房间？',
       content: sole
         ? '你是房间最后一名玩家，退出后房间将自动解散，数据不可恢复。确认退出？'

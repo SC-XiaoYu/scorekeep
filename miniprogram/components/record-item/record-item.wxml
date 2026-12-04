@@ -2,12 +2,12 @@
   <view class="rmain-wrap">
     <view class="rline">
       <text class="rmain {{record.strike ? 'strike' : ''}}">{{record.mainPrefix}}</text>
-      <text wx:if="{{record.amountText}}" class="rmain num {{record.amountClass}}">{{record.amountText}}</text>
-      <text wx:if="{{record.statusText}}" class="tag tag-{{record.tone}} rstatus">{{record.statusText}}</text>
+      <text wx:if="{{record.amountText}}" class="rmain num {{record.amountClass}} {{record.strike ? 'strike' : ''}}">{{record.amountText}}</text>
     </view>
     <view class="rmeta">
       <text class="tiny">{{record.timeText}}</text>
-      <text wx:if="{{record.sourceText}}" class="rsource">{{record.sourceText}}</text>
+      <text wx:if="{{record.statusText}}" class="rstate rstate-{{record.tone}}">· {{record.statusText}}</text>
+      <text wx:if="{{record.sourceText}}" class="rsource">· {{record.sourceText}}</text>
     </view>
   </view>
   <view class="ractions">

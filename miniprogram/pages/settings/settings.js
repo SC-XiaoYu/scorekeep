@@ -3,6 +3,7 @@
 const theme = require('../../services/theme');
 const confirm = require('../../utils/confirm');
 const storage = require('../../utils/storage');
+const prefs = require('../../utils/settings');
 const toast = require('../../utils/toast');
 const { APP_VERSION } = require('../../config');
 
@@ -13,6 +14,8 @@ Page({
     theme: 'light',
     mode: 'system',
     confirmEnabled: true,
+    clearVisible: false,
+    showUnbalanced: false,
     feedbackUrl: FEEDBACK_URL,
     version: APP_VERSION
   },
@@ -21,7 +24,8 @@ Page({
     this.setData({
       theme: theme.get(),
       mode: theme.getMode(),
-      confirmEnabled: confirm.enabled()
+      confirmEnabled: confirm.enabled(),
+      showUnbalanced: prefs.showUnbalanced()
     });
     this.offTheme = theme.onChange((t) => this.setData({ theme: t }));
   },
@@ -35,6 +39,13 @@ Page({
     theme.setMode(mode);
     this.setData({ mode, theme: theme.get() });
     toast.show('主题已切换');
+  },
+
+  toggleUnbalanced(e) {
+    const v = !!e.detail.value;
+    prefs.setShowUnbalanced(v);
+    this.setData({ showUnbalanced: v });
+    toast.show(v ? '已显示账不平记录' : '已隐藏账不平记录');
   },
 
   toggleConfirm(e) {
@@ -60,18 +71,37 @@ Page({
   },
 
   async clearCache() {
-    const ok = await confirm.confirmAlways({
-      title: '清除本地缓存',
-      content: '清除本地缓存？不会删除云端数据。',
-      confirmText: '确认'
-    });
+    const ok = await this.askClearCache();
     if (!ok) return;
     storage.clearBusiness();
     this.setData({
       mode: theme.getMode(),
-      confirmEnabled: confirm.enabled()
+      confirmEnabled: confirm.enabled(),
+      showUnbalanced: prefs.showUnbalanced()
     });
     toast.show('缓存已清除');
+  },
+
+  askClearCache() {
+    return new Promise((resolve) => {
+      this._clearCacheResolve = resolve;
+      this.setData({ clearVisible: true });
+    });
+  },
+
+  onClearConfirm() {
+    this.finishClearCache(true);
+  },
+
+  onClearCancel() {
+    this.finishClearCache(false);
+  },
+
+  finishClearCache(ok) {
+    const resolve = this._clearCacheResolve;
+    this._clearCacheResolve = null;
+    this.setData({ clearVisible: false });
+    if (resolve) resolve(!!ok);
   },
 
   onBack() {

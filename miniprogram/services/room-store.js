@@ -5,6 +5,7 @@
 
 const api = require('./api');
 const format = require('../utils/format');
+const prefs = require('../utils/settings');
 const label = require('../core/label');
 const { watchRoom } = require('./watch');
 const { SYNC_MODE, SYNC_POLL_MS } = require('../config');
@@ -138,7 +139,7 @@ function decorate() {
   });
 
   // 批次分组：同批记录归为一组（最新在前）
-  const groups = [];
+  let groups = [];
   const groupIndex = {};
   for (const r of st.records) {
     if (r.batchId) {
@@ -154,6 +155,7 @@ function decorate() {
           diff: batch.diff || 0,
           timeText: format.timeText(batch.closedAt || batch.createdAt, now),
           matchings: batch.matchings || [],
+          closeTrigger: batch.closeTrigger || null,
           canRevoke:
             !!st.permissions.canRevoke && latest.type === 'batch' && latest.batchId === r.batchId,
           title:
@@ -174,6 +176,19 @@ function decorate() {
       groups.push({ type: 'record', key: 'r_' + r._id, record: r });
     }
   }
+  if (!prefs.showUnbalanced()) {
+    groups = groups.filter(
+      (g) =>
+        !(
+          g.type === 'batch' &&
+          g.status === 'cancelled' &&
+          ['manual', 'timeout', 'all_responded'].indexOf(g.closeTrigger) >= 0
+        )
+    );
+  }
+  let visibleCount = 0;
+  for (const g of groups) visibleCount += g.type === 'batch' ? g.records.length : 1;
+  if (!prefs.showUnbalanced()) st.recordCount = visibleCount;
   st.groups = groups;
 
   st.labels = (st.room && st.room.labels) || [];

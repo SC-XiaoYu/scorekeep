@@ -2,7 +2,7 @@
 'use strict';
 
 const PREFIX = 'xpb:';
-const KEEP_ON_CLEAR = ['theme_mode', 'confirm_submit'];
+const KEEP_ON_CLEAR = ['theme_mode', 'confirm_submit', 'show_unbalanced'];
 
 function key(name) {
   return PREFIX + name;

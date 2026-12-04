@@ -369,6 +369,18 @@
     confirmText="知道了"
     bind:confirm="closeBatchDetail"
   ></dialog>
+  <!-- 模态：通用二次确认 -->
+  <dialog
+    visible="{{actionConfirmVisible}}"
+    title="{{actionConfirmTitle}}"
+    content="{{actionConfirmContent}}"
+    confirmText="{{actionConfirmConfirmText}}"
+    cancelText="{{actionConfirmCancelText}}"
+    showCancel="{{actionConfirmShowCancel}}"
+    danger="{{actionConfirmDanger}}"
+    bind:confirm="onActionConfirm"
+    bind:cancel="onActionConfirmCancel"
+  ></dialog>
   <!-- 模态：确认记账（不指定收付，可被超时关闭） -->
   <dialog
     visible="{{recordConfirmVisible}}"

@@ -29,6 +29,14 @@
         </view>
         <switch class="switch" checked="{{confirmEnabled}}" color="#1E8A63" bindchange="toggleConfirm" />
       </view>
+      <view class="divider-2"></view>
+      <view class="switch-row">
+        <view class="col">
+          <text class="set-label">显示账不平记录</text>
+          <text class="inline-tip">关闭后，记账记录中不显示账不平/撤销的对账批次</text>
+        </view>
+        <switch class="switch" checked="{{showUnbalanced}}" color="#1E8A63" bindchange="toggleUnbalanced" />
+      </view>
     </view>
 
     <view class="group-title">其他</view>
@@ -68,4 +76,13 @@
       <text class="tiny">海报固定浅色，不跟随主题；清缓存不会删除云端房间、历史与统计。</text>
     </view>
   </view>
+  <dialog
+    visible="{{clearVisible}}"
+    title="清除本地缓存"
+    content="清除本地缓存？不会删除云端数据。"
+    confirmText="确认"
+    cancelText="取消"
+    bind:confirm="onClearConfirm"
+    bind:cancel="onClearCancel"
+  ></dialog>
 </view>
