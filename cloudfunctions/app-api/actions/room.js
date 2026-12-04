@@ -504,6 +504,7 @@ async function dissolveRequest(ctx, payload) {
   const voterSet = Array.from(new Set(voters));
 
   const dissolveId = newId('dis');
+  const sole = voterSet.length === 1;
   await withRoomTx(db, roomId, async (tx, r) => {
     if (r.status !== ROOM_STATUS.PLAYING) throw err('ERR_ROOM_LOCKED');
     if (r.activeDissolveId) throw err('ERR_PENDING_DISSOLVE');
@@ -516,36 +517,55 @@ async function dissolveRequest(ctx, payload) {
         voters: voterSet,
         approvedOpenids: [ctx.openid],
         rejectedOpenids: [],
-        status: 'pending',
+        // 单人房：直接 passed，避免先写 dissolving 再走二次事务
+        status: sole ? 'passed' : 'pending',
         createdAt: now,
         deadlineAt: now + C.DISSOLVE_VOTE_MS,
-        resolvedAt: null,
+        resolvedAt: sole ? now : null,
         failCooldownUntil: null
       }
     });
-    await tx.collection('rooms').doc(roomId).update({
-      data: {
-        status: ROOM_STATUS.DISSOLVING,
-        activeDissolveId: dissolveId,
-        pending: Object.assign({}, r.pending || {}, {
-          dissolve: {
-            dissolveId,
-            initiatorOpenid: ctx.openid,
-            voters: voterSet,
-            approvedOpenids: [ctx.openid],
-            deadlineAt: now + C.DISSOLVE_VOTE_MS,
-            kind: 'owner_unsettled'
-          }
-        })
-      }
-    });
+    const roomPatch = sole
+      ? {
+          status: ROOM_STATUS.CLOSED,
+          isDeleted: true,
+          disbandedAt: now,
+          disbandReason: DISBAND_REASON.OWNER_UNSETTLED,
+          deletedAt: now + C.TOMBSTONE_MS,
+          activeBatchId: null,
+          activeRevokeId: null,
+          activeSettlementId: null,
+          activeDissolveId: null,
+          activeCount: 0,
+          pending: emptyPending()
+        }
+      : {
+          status: ROOM_STATUS.DISSOLVING,
+          activeDissolveId: dissolveId,
+          pending: Object.assign({}, r.pending || {}, {
+            dissolve: {
+              dissolveId,
+              initiatorOpenid: ctx.openid,
+              voters: voterSet,
+              approvedOpenids: [ctx.openid],
+              deadlineAt: now + C.DISSOLVE_VOTE_MS,
+              kind: 'owner_unsettled'
+            }
+          })
+        };
+    await tx.collection('rooms').doc(roomId).update({ data: roomPatch });
   });
 
-  // 仅房主在线：一人即全票（PRD 4.11.2）
-  if (voterSet.length === 1) {
-    const passed = await passDissolve(ctx, roomId, dissolveId);
-    if (passed) return { data: { dissolveId, kind: 'owner_unsettled', voters: voterSet, autoPassed: true }, rev: null };
+  // 单人房在同一事务内直接关闭；事务外只做房号释放与实时数据清理
+  if (sole) {
+    await releaseCode(db, room.code, now);
+    await purgeRoomData(db, roomId);
+    return {
+      data: { dissolveId, kind: 'owner_unsettled', voters: voterSet, autoPassed: true },
+      rev: null
+    };
   }
+
   return {
     data: {
       dissolveId,
@@ -556,21 +576,6 @@ async function dissolveRequest(ctx, payload) {
     },
     rev: null
   };
-}
-
-async function passDissolve(ctx, roomId, dissolveId) {
-  const db = ctx.db;
-  const now = ctx.now();
-  const room = await getDoc(db, 'rooms', roomId);
-  if (!room) return false;
-  await withRoomTx(db, roomId, async (tx) => {
-    await tx.collection('dissolves').doc(dissolveId).update({
-      data: { status: 'passed', resolvedAt: now }
-    });
-  });
-  const fresh = await getDoc(db, 'rooms', roomId);
-  await closeRoom(db, fresh, DISBAND_REASON.OWNER_UNSETTLED, now);
-  return true;
 }
 
 // ── room.dissolveRespond
