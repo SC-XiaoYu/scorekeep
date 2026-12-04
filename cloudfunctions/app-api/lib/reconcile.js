@@ -79,18 +79,18 @@ async function reconcileBatch(ctx, roomInput, batchInput, trigger) {
         debitTotal: totals.debitTotal,
         diff: totals.diff,
         matchings: balanced ? matching.greedyMatch(entries) : [],
-        applyCursor: {
+        applyCursor: db.command.set({
           dir: balanced ? 'balanced' : 'unbalanced',
           recordIds,
           memberOpenids,
           recIdx: 0,
           memIdx: 0
-        }
+        })
       }
     });
     await tx.collection('rooms').doc(roomId).update({
       data: {
-        pending: mergePending(room.pending, { batch: { batchId, status: BATCH_STATUS.RECONCILING } })
+        pending: db.command.set(mergePending(room.pending, { batch: { batchId, status: BATCH_STATUS.RECONCILING } }))
       }
     });
     return {

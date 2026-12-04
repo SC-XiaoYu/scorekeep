@@ -206,7 +206,7 @@ async function completeSettlement(db, roomId, settlementId) {
       throw err('ERR_STATE_DRIFT', { reason: 'pending_before_settle' });
     }
     await tx.collection('settlements').doc(settlementId).update({
-      data: { status: 'passed', resolvedAt: clockNow(), result }
+      data: { status: 'passed', resolvedAt: clockNow(), result: db.command.set(result) }
     });
     await tx.collection('rooms').doc(roomId).update({
       data: {
