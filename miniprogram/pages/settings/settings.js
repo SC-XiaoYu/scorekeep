@@ -23,6 +23,8 @@ Page({
     clearVisible: false,
     hideInvalid: true,
     invalidTypes: {},
+    hapticPending: true,
+    expandDetails: false,
     feedbackUrl: FEEDBACK_URL,
     version: APP_VERSION
   },
@@ -33,7 +35,9 @@ Page({
       mode: theme.getMode(),
       confirmEnabled: confirm.enabled(),
       hideInvalid: prefs.hideInvalid(),
-      invalidTypes: invalidTypeState()
+      invalidTypes: invalidTypeState(),
+      hapticPending: prefs.hapticPending(),
+      expandDetails: prefs.expandRecordDetails()
     });
     this.offTheme = theme.onChange((t) => this.setData({ theme: t }));
   },
@@ -70,6 +74,20 @@ Page({
     toast.show(v ? '二次确认已开启' : '二次确认已关闭');
   },
 
+  toggleHapticPending(e) {
+    const v = !!e.detail.value;
+    prefs.setHapticPending(v);
+    this.setData({ hapticPending: v });
+    toast.show(v ? '待办震动提醒已开启' : '待办震动提醒已关闭');
+  },
+
+  toggleExpandDetails(e) {
+    const v = !!e.detail.value;
+    prefs.setExpandRecordDetails(v);
+    this.setData({ expandDetails: v });
+    toast.show(v ? '已默认展开来源去向' : '已默认收起来源去向');
+  },
+
   openNotice() {
     wx.navigateTo({ url: '/pages/disclaimer/disclaimer?mode=read' });
   },
@@ -93,7 +111,9 @@ Page({
       mode: theme.getMode(),
       confirmEnabled: confirm.enabled(),
       hideInvalid: prefs.hideInvalid(),
-      invalidTypes: invalidTypeState()
+      invalidTypes: invalidTypeState(),
+      hapticPending: prefs.hapticPending(),
+      expandDetails: prefs.expandRecordDetails()
     });
     toast.show('缓存已清除');
   },

@@ -56,33 +56,50 @@
           <switch class="switch" checked="{{invalidTypes.other}}" color="#1E8A63" data-key="other" bindchange="toggleInvalidType" />
         </view>
       </block>
+      <view class="divider-2"></view>
+      <view class="switch-row">
+        <view class="col">
+          <text class="set-label">待办震动提醒</text>
+          <text class="inline-tip">有人需要你确认时，手机轻震一下</text>
+        </view>
+        <switch class="switch" checked="{{hapticPending}}" color="#1E8A63" bindchange="toggleHapticPending" />
+      </view>
+      <view class="divider-2"></view>
+      <view class="switch-row">
+        <view class="col">
+          <text class="set-label">默认展开来源去向</text>
+          <text class="inline-tip">不指定对账的匹配明细直接展开</text>
+        </view>
+        <switch class="switch" checked="{{expandDetails}}" color="#1E8A63" bindchange="toggleExpandDetails" />
+      </view>
     </view>
 
     <view class="group-title">其他</view>
     <view class="card">
-      <button class="contact-btn" open-type="openPrivacyContract" hover-class="row-hover">
+      <button class="menu-row" open-type="openPrivacyContract" hover-class="row-hover">
         <text class="set-label">隐私保护指引</text>
         <view class="arrow">›</view>
       </button>
-      <view class="divider-2"></view>      <view class="list-row" bindtap="openNotice" hover-class="row-hover">
+      <view class="divider-2"></view>
+      <view class="menu-row" bindtap="openNotice" hover-class="row-hover">
         <text class="set-label">用户须知</text>
         <view class="arrow">›</view>
       </view>
       <view class="divider-2"></view>
-      <button class="contact-btn" open-type="contact" hover-class="row-hover">
+      <button class="menu-row" open-type="contact" hover-class="row-hover">
         <text class="set-label">意见反馈</text>
         <view class="arrow">›</view>
       </button>
-      <view class="email-row" bindtap="copyEmail">
+      <view class="menu-row menu-row-sub" bindtap="copyEmail">
         <text class="tiny">客服不可用时，可复制反馈地址：{{feedbackUrl}}</text>
       </view>
       <view class="divider-2"></view>
-      <view class="list-row" bindtap="clearCache" hover-class="row-hover">
+      <view class="menu-row" bindtap="clearCache" hover-class="row-hover">
         <text class="set-label">清除缓存</text>
         <text class="tiny">只清本地</text>
       </view>
       <view class="divider-2"></view>
-      <view class="list-row" bindtap="goAbout" hover-class="row-hover">
+      <view class="menu-row" bindtap="goAbout" hover-class="row-hover">
         <text class="set-label">关于小牌本</text>
         <view class="row-right">
           <text class="tiny">v{{version}}</text>

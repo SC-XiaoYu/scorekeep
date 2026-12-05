@@ -314,11 +314,12 @@
     bind:cancel="payerReject"
   ></dialog>
 
-  <!-- 模态：撤回确认 -->
+  <!-- 模态：撤回确认（三段式：对象 / 汇总 / 确认进度） -->
   <dialog
     visible="{{revokeRespondVisible}}"
     title="撤回待确认"
     content="{{revokeRespondText}}"
+    sub-content="{{revokeRespondSubText}}"
     cancelText="拒绝"
     confirmText="同意"
     bind:confirm="revokeAgree"
@@ -363,6 +364,7 @@
     visible="{{actionConfirmVisible}}"
     title="{{actionConfirmTitle}}"
     content="{{actionConfirmContent}}"
+    sub-content="{{actionConfirmSubText}}"
     confirmText="{{actionConfirmConfirmText}}"
     cancelText="{{actionConfirmCancelText}}"
     showCancel="{{actionConfirmShowCancel}}"

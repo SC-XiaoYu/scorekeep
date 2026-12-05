@@ -42,3 +42,19 @@ page,
   --radius-sm: 24rpx;
   --radius-chip: 12rpx;
 }
+
+/* 字号阶梯（UI 方案 §4.3）：只挂 page 作用域，深浅主题共用同一套取值。
+ * 深色块（theme-dark.wxss）不重复定义 —— 字号不随主题变化。 */
+page {
+  --fs-hero: 68rpx; /* 数字特大 34px/700：记账金额输入 */
+  --fs-room: 52rpx; /* 房号 26px/700：房号卡 */
+  --fs-page-title: 50rpx; /* 页面标题 25px/700：首页品牌、用户须知 */
+  --fs-countdown: 44rpx; /* 倒计时 22px/700：对账窗口（等宽） */
+  --fs-title: 32rpx; /* 弹窗/卡片标题 16px/700：净分同阶 */
+  --fs-amount: 30rpx; /* 金额次阶 15px/700：结果行 */
+  --fs-btn: 29rpx; /* 按钮 14.5px/600 */
+  --fs-body: 27rpx; /* 正文 13.5px/400-500：记录、玩家名、菜单行 */
+  --fs-desc: 24rpx; /* 说明 12px/400：副标题、Toast */
+  --fs-aux: 22rpx; /* 辅助 11px/400-600：标签、时间、分组标题 */
+  --fs-micro: 21rpx; /* 微标 10.5px/400-600：角标、行内注解 */
+}

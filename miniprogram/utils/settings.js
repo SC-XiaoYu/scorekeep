@@ -4,6 +4,9 @@ const storage = require('./storage');
 
 const HIDE_INVALID = 'hide_invalid';
 const SHOW_TYPES = 'show_invalid_types';
+// S5：待办震动提醒（默认开）/ 记录「来源去向」默认展开（默认关 = 严格等价旧行为）
+const HAPTIC_PENDING = 'haptic_pending';
+const RECORD_EXPAND_ALL = 'record_expand_all';
 
 const INVALID_TYPES = [
   { key: 'charge_invalid', label: '指定收款被拒/取消' },
@@ -35,13 +38,35 @@ function setShowInvalidType(key, value) {
   storage.set(SHOW_TYPES, list);
 }
 
+function hapticPending() {
+  return storage.get(HAPTIC_PENDING, true) === true;
+}
+
+function setHapticPending(value) {
+  storage.set(HAPTIC_PENDING, !!value);
+}
+
+function expandRecordDetails() {
+  return storage.get(RECORD_EXPAND_ALL, false) === true;
+}
+
+function setExpandRecordDetails(value) {
+  storage.set(RECORD_EXPAND_ALL, !!value);
+}
+
 module.exports = {
   HIDE_INVALID,
   SHOW_TYPES,
+  HAPTIC_PENDING,
+  RECORD_EXPAND_ALL,
   INVALID_TYPES,
   hideInvalid,
   setHideInvalid,
   showInvalidTypes,
   showInvalidType,
-  setShowInvalidType
+  setShowInvalidType,
+  hapticPending,
+  setHapticPending,
+  expandRecordDetails,
+  setExpandRecordDetails
 };

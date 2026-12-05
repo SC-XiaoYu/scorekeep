@@ -10,6 +10,9 @@ const format = require('../../utils/format');
 const time = require('../../core/time');
 const money = require('../../core/money');
 const label = require('../../core/label');
+const revokeCore = require('../../core/revoke');
+const prefs = require('../../utils/settings');
+const haptics = require('../../utils/haptics');
 
 const MAX_AMOUNT = 999999;
 
@@ -79,6 +82,7 @@ Page({
     payerContent: '',
     revokeRespondVisible: false,
     revokeRespondText: '',
+    revokeRespondSubText: '',
     revokeRespondId: '',
     settleRespondVisible: false,
     settleRespondText: '',
@@ -100,6 +104,7 @@ Page({
     actionConfirmVisible: false,
     actionConfirmTitle: '',
     actionConfirmContent: '',
+    actionConfirmSubText: '',
     actionConfirmConfirmText: '确认',
     actionConfirmCancelText: '取消',
     actionConfirmDanger: false,
@@ -273,7 +278,72 @@ Page({
     return m ? m.nickName : '玩家';
   },
 
+  /** 撤回影响人（回退量口径，与后端一致；数据异常时降级为空 → 文案走 unitLabel 回退） */
+  revokeAffectedOf(targetType, records) {
+    try {
+      return revokeCore.affectedPlayers({ type: targetType, records: records || [] });
+    } catch (e) {
+      return [];
+    }
+  },
+
+  /**
+   * 发起撤回二次确认的结构化入参（笔数 / 合计分 / 影响人数 / 时间，口径同 label.revokeCopy）
+   * @param {'record'|'batch'} targetType
+   * @param {object|string} target 记录视图 或 batchId
+   * @returns {{input:object, timeText:string}}
+   */
+  revokeConfirmInput(targetType, target) {
+    if (targetType === 'batch') {
+      const group = (this.data.groups || []).find((g) => g.type === 'batch' && g.batchId === target);
+      const records = (group && group.records) || [];
+      return {
+        input: {
+          typeText: '本批对账',
+          targetType: 'batch',
+          targetIds: records.map((r) => r._id),
+          // 整批口径：合计分 = 批次 creditTotal（= Σ正回退量）
+          unitAmount: Number((group && group.creditTotal) || 0),
+          affected: this.revokeAffectedOf('batch', records)
+        },
+        // 批次文档不在页面态里，时间用分组已格式化的 timeText（同 recordTimeText 口径）
+        timeText: (group && group.timeText) || ''
+      };
+    }
+    const record = target || {};
+    return {
+      input: {
+        typeText: '这笔计分',
+        targetType: 'record',
+        targetIds: record._id ? [record._id] : [],
+        unitAt: Number(record.effectiveAt || record.createdAt || 0),
+        unitAmount: Number(record.amount) || 0,
+        affected: this.revokeAffectedOf('record', [record]),
+        unitLabel: record.mainText || ''
+      },
+      timeText: ''
+    };
+  },
+
+  /** 发起撤回成功后的 toast：用 revoke.request 返回的真实汇总拼副文案 */
+  revokeToastText(out, input) {
+    const o = out || {};
+    const merged = Object.assign({}, input || {});
+    if (o.unitAt) merged.unitAt = o.unitAt;
+    if (o.unitAmount !== undefined && o.unitAmount !== null) merged.unitAmount = o.unitAmount;
+    if (Array.isArray(o.affected)) merged.affected = o.affected;
+    if (o.unitLabel) merged.unitLabel = o.unitLabel;
+    const copy = label.revokeCopy(merged);
+    const base = o.autoPassed ? '已撤回，净分已回退' : '撤回已发出，等待确认';
+    return copy.fallback || !copy.summary ? base : `${base} · ${copy.summary}`;
+  },
+
   // ── 弹窗调度（每个请求只弹一次）
+  /** 待办模态首次弹出轻震一次：尊重「待办震动提醒」开关；去重由 _shown.* 保证 */
+  tapPendingHaptic() {
+    if (prefs.hapticPending()) haptics.tap();
+  },
+
   handleModals(st) {
     const room = st.room;
     if (!room) return;
@@ -284,6 +354,7 @@ Page({
     if (charge && room.status === 'playing') {
       if (this._shown.payer !== charge._id) {
         this._shown.payer = charge._id;
+        this.tapPendingHaptic();
         this.setData({
           payerVisible: true,
           payerRecord: charge,
@@ -304,10 +375,27 @@ Page({
       (revoke.approvedOpenids || []).indexOf(this._meOpenid) < 0;
     if (revokeNeedMe && this._shown.revoke !== revoke.requestId) {
       this._shown.revoke = revoke.requestId;
+      this.tapPendingHaptic();
+      // 三段式：对象 / 汇总 / 确认进度；存量 pending 缺结构化字段时自动回退 unitLabel 单行文案
+      const copy = label.revokeCopy(
+        {
+          initiatorName: this.nameOf(revoke.initiatorOpenid),
+          targetType: revoke.targetType,
+          targetIds: revoke.targetIds,
+          unitAt: revoke.unitAt,
+          unitAmount: revoke.unitAmount,
+          affected: revoke.affected,
+          approvedOpenids: revoke.approvedOpenids,
+          requiredOpenids: revoke.requiredOpenids,
+          unitLabel: revoke.unitLabel
+        },
+        { now: Date.now() + api.clockOffset() }
+      );
       this.setData({
         revokeRespondVisible: true,
         revokeRespondId: revoke.requestId,
-        revokeRespondText: `${this.nameOf(revoke.initiatorOpenid)} 申请撤回「${revoke.unitLabel}」，是否同意？`
+        revokeRespondText: copy.contentText,
+        revokeRespondSubText: copy.progress
       });
     }
 
@@ -319,6 +407,7 @@ Page({
       (settle.approvedOpenids || []).indexOf(this._meOpenid) < 0;
     if (settleNeedMe && this._shown.settle !== settle.settlementId) {
       this._shown.settle = settle.settlementId;
+      this.tapPendingHaptic();
       const amountLine =
         room.settleMode === 'money' ? `按 ${format.price(settle.unitPriceCents)} 元/分换算。` : '只记分，不换算。';
       this.setData({
@@ -337,6 +426,7 @@ Page({
       (dis.approvedOpenids || []).indexOf(this._meOpenid) < 0;
     if (voteNeedMe && this._shown.vote !== dis.dissolveId) {
       this._shown.vote = dis.dissolveId;
+      this.tapPendingHaptic();
       this.setData({
         voteVisible: true,
         voteId: dis.dissolveId,
@@ -353,6 +443,7 @@ Page({
       (renew.approvedOpenids || []).indexOf(this._meOpenid) < 0;
     if (renewNeedMe && this._shown.renew !== renew.deadlineAt) {
       this._shown.renew = renew.deadlineAt;
+      this.tapPendingHaptic();
       this.setData({ renewVisible: true, renewText: '房间即将到期，是否续期？' });
     }
   },
@@ -682,6 +773,7 @@ Page({
         actionConfirmVisible: true,
         actionConfirmTitle: o.title || '提示',
         actionConfirmContent: o.content || '',
+        actionConfirmSubText: o.subContent || '',
         actionConfirmConfirmText: o.confirmText || '确认',
         actionConfirmCancelText: o.cancelText || '取消',
         actionConfirmDanger: !!o.danger,
@@ -817,15 +909,18 @@ Page({
   },
 
   async requestRevokeRecord(record) {
+    const { input, timeText } = this.revokeConfirmInput('record', record);
+    const copy = label.revokeCopy(input, { timeText, now: Date.now() + api.clockOffset() });
     const ok = await this.askConfirm({
       title: '撤回这笔计分？',
-      content: `「${record.mainText}」\n需相关玩家确认，全部同意后才会回退净分。`,
+      content: copy.contentText,
+      subContent: copy.fallback ? '' : '需相关玩家确认，全部同意后才回退净分。',
       confirmText: '确认撤回'
     });
     if (!ok) return;
     try {
       const out = await api.call('revoke.request', { roomId: this.data.roomId, targetType: 'record', targetId: record._id });
-      toast.show(out.autoPassed ? '已撤回，净分已回退' : '撤回请求已发出，等待相关玩家确认');
+      toast.show(this.revokeToastText(out, input));
       await store.refresh();
     } catch (e) {
       toast.error(e);
@@ -835,15 +930,18 @@ Page({
   async requestRevokeBatch(e) {
     const batchId = e.detail && e.detail.batchId;
     if (!batchId) return;
+    const { input, timeText } = this.revokeConfirmInput('batch', batchId);
+    const copy = label.revokeCopy(input, { timeText, now: Date.now() + api.clockOffset() });
     const ok = await this.askConfirm({
       title: '撤回本批对账？',
-      content: '整批计分将回退，匹配作废。需所有净分受影响的玩家确认。',
+      content: copy.contentText,
+      subContent: copy.fallback ? '' : '整批计分将回退，匹配作废。需所有净分受影响的玩家确认。',
       confirmText: '确认撤回'
     });
     if (!ok) return;
     try {
       const out = await api.call('revoke.request', { roomId: this.data.roomId, targetType: 'batch', targetId: batchId });
-      toast.show(out.autoPassed ? '已撤回，净分已回退' : '撤回请求已发出，等待相关玩家确认');
+      toast.show(this.revokeToastText(out, input));
       await store.refresh();
     } catch (e) {
       toast.error(e);

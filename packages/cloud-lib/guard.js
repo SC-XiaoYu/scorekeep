@@ -92,8 +92,19 @@ function computePermissions(opts) {
   const cooldown = !!(room.ownerDissolveCooldownUntil && room.ownerDissolveCooldownUntil > now);
 
   const unit = revokeCore.latestUnit(opts.records || [], opts.batches || []);
-  const related = unit ? revokeCore.relatedPlayers(unit) : [];
-  const relatedAllActive = related.length > 0 && related.every((oid) => memberMap[oid] && memberMap[oid].state === MEMBER_STATE.ACTIVE);
+  // 口径与撤回确认一致：以「撤回回退量非零」的玩家为准（零影响玩家离场不再阻塞入口）
+  let affectedOpenids = [];
+  if (unit) {
+    try {
+      affectedOpenids = revokeCore.affectedPlayers(unit).map((x) => x.openid);
+    } catch (e) {
+      // 数据漂移时保守关闭入口；服务端 revoke.request 会以 ERR_STATE_DRIFT 兜底
+      affectedOpenids = [];
+    }
+  }
+  const affectedAllActive =
+    affectedOpenids.length > 0 &&
+    affectedOpenids.every((oid) => memberMap[oid] && memberMap[oid].state === MEMBER_STATE.ACTIVE);
 
   const canRevoke =
     playing &&
@@ -104,7 +115,7 @@ function computePermissions(opts) {
     !pendingRevoke &&
     !pendingSettle &&
     !pendingDissolve &&
-    relatedAllActive;
+    affectedAllActive;
 
   const settleExpired = room.settleExpiresAt && room.settleExpiresAt <= now;
 

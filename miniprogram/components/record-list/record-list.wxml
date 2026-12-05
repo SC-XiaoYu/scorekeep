@@ -12,16 +12,27 @@
   </view>
 
   <block wx:for="{{groups}}" wx:key="key">
-    <!-- 批次组：组头合计 + 整批撤回 -->
+    <!-- 批次组：组头（标题 / 应收应付 / 撤回本批 / 撤回影响范围）+ 批内记录 -->
     <view wx:if="{{item.type === 'batch'}}" class="bgroup">
-      <view wx:if="{{item.canRevoke}}" class="bgroup-action">
-        <view class="ract ract-danger" catchtap="onRevokeBatch" data-batchid="{{item.batchId}}">撤回本批</view>
+      <view class="bhead">
+        <view class="bhead-left">
+          <view class="bhead-title-row">
+            <text class="bhead-title">{{item.title}}</text>
+            <text class="bhead-meta">应收 {{item.creditTotal}} · 应付 {{item.debitTotal}}</text>
+          </view>
+          <text wx:if="{{item.revokeLine}}" class="bhead-revoke">{{item.revokeLine}}</text>
+          <text wx:if="{{item.hiddenHint}}" class="bhead-hint">{{item.hiddenHint}}</text>
+        </view>
+        <view class="bhead-right">
+          <view wx:if="{{item.canRevoke}}" class="ract ract-danger" catchtap="onRevokeBatch" data-batchid="{{item.batchId}}">撤回本批</view>
+        </view>
       </view>
       <record-item
         wx:for="{{item.records}}"
         wx:for-item="rec"
         wx:key="_id"
         record="{{rec}}"
+        expandDefault="{{rec.expandDefault}}"
       />
     </view>
 
@@ -29,6 +40,7 @@
     <record-item
       wx:else
       record="{{item.record}}"
+      expandDefault="{{item.record.expandDefault}}"
       showRevoke="{{item.record.canRevoke}}"
       showRespond="{{item.record.needMyConfirm}}"
       showCancel="{{item.record.canCancelCharge}}"

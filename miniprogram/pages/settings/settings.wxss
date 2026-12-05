@@ -4,7 +4,8 @@
 
 .group-title {
   margin: 32rpx 8rpx 12rpx;
-  font-size: 23rpx;
+  /* 辅助 11px/600：分组标题（§4.3 辅助/微标行） */
+  font-size: var(--fs-aux);
   color: var(--ink-3);
   font-weight: 600;
 }
@@ -13,15 +14,45 @@
   padding: 0 28rpx;
 }
 
-.set-row {
+/* ── 统一行布局
+ * 行高 108rpx 取自 UI 方案 §5.8「菜单行高 54」，与 pages/me 的 .list-row 同规格。
+ * .set-row（主题单选）与 .menu-row（带箭头菜单行）共用同一套盒模型，
+ * 避免同页出现两种行高/两种箭头位置。 */
+.set-row,
+.menu-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 100rpx;
+  min-height: 108rpx;
+}
+
+/* 菜单行同时用于 <view> 与 <button>：这里归零 button 的内置外观，
+ * 使其与 <view> 行像素一致，同时保留 open-type 与 hover-class 能力。 */
+.menu-row {
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  line-height: normal;
+  text-align: left;
+  font-size: var(--fs-body);
+  color: var(--ink);
+}
+
+.menu-row::after {
+  border: none;
+}
+
+/* 标签占满剩余宽度 → 箭头/取值一律贴右；仅在行内作用，避免影响 .switch-row 的列布局 */
+.set-row > .set-label,
+.menu-row > .set-label {
+  flex: 1;
+  min-width: 0;
 }
 
 .set-label {
-  font-size: 28rpx;
+  /* 正文 13.5px：与「我的」页 .menu-text 一致 */
+  font-size: var(--fs-body);
   color: var(--ink);
 }
 
@@ -33,30 +64,15 @@
   gap: 20rpx;
 }
 
-.contact-btn {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: transparent;
-  border: none;
-  padding: 0;
-  min-height: 108rpx;
-  line-height: normal;
-  font-size: 28rpx;
-  color: var(--ink);
-  text-align: left;
-}
-
-.contact-btn::after {
-  border: none;
-}
-
-.email-row {
-  padding: 0 0 18rpx;
+/* 反馈地址提示行：与菜单行共用同一盒模型，只收窄高度（不是箭头菜单行） */
+.menu-row-sub {
+  min-height: 0;
+  padding-bottom: 18rpx;
 }
 
 .arrow {
-  font-size: 34rpx;
+  /* 箭头字形 16px = 32rpx（§5.8「右箭头 16」），复用 §4.3 的 32 阶梯值 */
+  font-size: var(--fs-title);
   color: var(--ink-3);
 }
 
@@ -78,6 +94,7 @@
 
 .invalid-title {
   padding: 18rpx 0 6rpx;
-  font-size: 21rpx;
+  /* 微标 10.5px：行内注解 */
+  font-size: var(--fs-micro);
   color: var(--ink-3);
 }

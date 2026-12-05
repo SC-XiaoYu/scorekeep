@@ -11,6 +11,7 @@
     <view class="rmeta">
       <text class="tiny">{{record.timeText}}</text>
       <text wx:if="{{record.statusText}}" class="rstate rstate-{{record.tone}}">· {{record.statusText}}</text>
+      <text wx:if="{{record.revokeMineText}}" class="rstate rstate-{{record.tone}}">· {{record.revokeMineText}}</text>
     </view>
   </view>
   <view class="ractions">

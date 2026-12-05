@@ -73,6 +73,24 @@ function invalidTypeOf(r) {
   return '';
 }
 
+/** 批次分组初始结构（组头壳与正常分组共用，避免字段漂移） */
+function batchGroupOf(batchId, batchById, now) {
+  const batch = batchById[batchId] || {};
+  return {
+    type: 'batch',
+    batchId,
+    records: [],
+    status: batch.status || 'balanced',
+    creditTotal: batch.creditTotal || 0,
+    debitTotal: batch.debitTotal || 0,
+    diff: batch.diff || 0,
+    timeText: format.timeText(batch.closedAt || batch.createdAt, now),
+    matchings: batch.matchings || [],
+    closeTrigger: batch.closeTrigger || null,
+    canRevoke: false
+  };
+}
+
 function decorate() {
   const now = Date.now() + api.clockOffset();
   const meOpenid = st.me ? st.me.openid : '';
@@ -82,6 +100,8 @@ function decorate() {
   const revoke = (st.room && st.room.pending && st.room.pending.revoke) || null;
   const revokeIds = (revoke && revoke.targetIds) || [];
   const latest = st.latestUnit || {};
+  // S5：记录「来源去向」默认展开（默认 false → 组件行为与旧版一致）
+  const expandDefault = prefs.expandRecordDetails();
 
   st.members = (st.members || []).map((m) =>
     Object.assign({}, m, {
@@ -95,7 +115,9 @@ function decorate() {
 
   st.records = (st.records || []).map((r) => {
     const pendingRevoke = revokeIds.indexOf(r._id) >= 0;
-    const meta = label.recordStatusMeta(r.status, pendingRevoke);
+    const batch = r.batchId ? batchById[r.batchId] || null : null;
+    // S3：撤回待确认优先于账平/待对账（纯函数 label.recordRowStatus）
+    const meta = label.recordRowStatus(r, { batch, revokePending: pendingRevoke });
     // 不指定收付用「我 付/收」表达，避免「应收/应付」与金额方向混淆
     const mainText =
       r.type === 'unspecified'
@@ -106,21 +128,18 @@ function decorate() {
     if (r.type === 'unspecified') amountClass = r.direction === 'credit' ? 'pos' : 'neg';
     else if (r.toOpenid === meOpenid) amountClass = 'pos';
     else if (r.fromOpenid === meOpenid) amountClass = 'neg';
-    let statusText = meta.text;
-    if (r.batchId) {
-      const b = batchById[r.batchId];
-      if (b && b.status === 'balanced' && r.status === 'effective') statusText = '账平';
-      else if (b && (b.status === 'collecting' || b.status === 'reconciling')) statusText = '待对账';
-    }
     const item = Object.assign({}, r, {
       mainText,
       mainPrefix: amountMatch ? amountMatch[1] : mainText,
-      statusText,
+      statusText: meta.text,
       tone: meta.tone,
       strike: meta.strike,
+      // S3：撤回期间在行内追加「我 ±N」（回退量符号与后端一致）
+      revokeMineText: pendingRevoke ? label.revokeMineText(revoke.affected, meOpenid) : '',
       timeText: format.timeText(r.createdAt, now),
       amountText: amountMatch ? `${amountMatch[2]} 分` : '',
-      amountClass
+      amountClass,
+      expandDefault
     });
     item.canRevoke =
       !!st.permissions.canRevoke &&
@@ -156,6 +175,13 @@ function decorate() {
 
   const hideInvalid = prefs.hideInvalid();
   const shownInvalid = hideInvalid ? prefs.showInvalidTypes() : [];
+  // 整批已撤回映射：必须在按设置过滤「之前」算 —— 否则整批 revoked 被隐藏后组头与记录一起消失，
+  // 「本次对账 · 已撤回」（PRD 4.8.4）默认不可达。只标记「批内记录全部 revoked」的批次。
+  const batchAllRevoked = Object.create(null);
+  for (const r of st.records) {
+    if (!r.batchId) continue;
+    batchAllRevoked[r.batchId] = batchAllRevoked[r.batchId] !== false && r.status === 'revoked';
+  }
   st.records = st.records.filter((r) => {
     if (!hideInvalid) return true;
     const type = invalidTypeOf(r);
@@ -168,30 +194,8 @@ function decorate() {
   for (const r of st.records) {
     if (r.batchId) {
       if (groupIndex[r.batchId] === undefined) {
-        const batch = batchById[r.batchId] || {};
-        const g = {
-          type: 'batch',
-          batchId: r.batchId,
-          records: [],
-          status: batch.status || 'balanced',
-          creditTotal: batch.creditTotal || 0,
-          debitTotal: batch.debitTotal || 0,
-          diff: batch.diff || 0,
-          timeText: format.timeText(batch.closedAt || batch.createdAt, now),
-          matchings: batch.matchings || [],
-          closeTrigger: batch.closeTrigger || null,
-          canRevoke:
-            !!st.permissions.canRevoke && latest.type === 'batch' && latest.batchId === r.batchId,
-          title:
-            batch.status === 'collecting' || batch.status === 'reconciling'
-              ? '本次对账 · 对账中'
-              : batch.status === 'cancelled'
-                ? batch.closeTrigger === 'reinput'
-                  ? '本次对账 · 已重新输入'
-                  : '本次对账 · 账不平已撤销'
-                : '本次对账 · 账平',
-          tone: batch.status === 'cancelled' ? 'danger' : 'brand'
-        };
+        const g = batchGroupOf(r.batchId, batchById, now);
+        g.canRevoke = !!st.permissions.canRevoke && latest.type === 'batch' && latest.batchId === r.batchId;
         groupIndex[r.batchId] = groups.length;
         groups.push(g);
       }
@@ -199,6 +203,43 @@ function decorate() {
     } else {
       groups.push({ type: 'record', key: 'r_' + r._id, record: r });
     }
+  }
+
+  // 整批已撤回但批内记录全部被设置隐藏：保留仅组头壳，保证「本次对账 · 已撤回」可达（不改单笔隐藏语义）
+  for (const batchId of Object.keys(batchAllRevoked)) {
+    if (!batchAllRevoked[batchId] || groupIndex[batchId] !== undefined) continue;
+    const shell = batchGroupOf(batchId, batchById, now);
+    shell.records = [];
+    shell.shell = true;
+    // 全批已撤回的记录不再是「最近一笔」，组头不提供撤回入口
+    shell.canRevoke = false;
+    groupIndex[batchId] = groups.length;
+    groups.push(shell);
+  }
+
+  // 组头元数据（S3）：撤回影响范围 / 全批已撤回（PRD 4.8.4）；纯函数 label.recordGroupMeta
+  for (const g of groups) {
+    if (g.type !== 'batch') continue;
+    // 批次文档缺失时按账平兜底，保持与 g.status 默认值一致（不让标题落到「收集中」）
+    const batch = batchById[g.batchId] || { status: 'balanced' };
+    const allRevoked = g.records.length
+      ? g.records.every((r) => r.status === 'revoked')
+      : batchAllRevoked[g.batchId] === true;
+    const targetsGroup =
+      !!revoke && (revoke.targetIds || []).some((id) => g.records.some((rec) => rec._id === id));
+    const meta = label.recordGroupMeta(batch, {
+      allRevoked,
+      revokeScope: targetsGroup ? revoke : null,
+      now
+    });
+    g.title = meta.title;
+    g.tone = meta.tone;
+    g.allRevoked = meta.allRevoked;
+    g.revokeLine = meta.revokeLine;
+    g.revokePeople = meta.revokePeople;
+    g.revokeAmount = meta.revokeAmount;
+    // 组头壳专用提示：记录被设置隐藏时说明原因与出路（不改变单笔记录的既有隐藏语义）
+    g.hiddenHint = g.shell && meta.allRevoked ? '记录已按设置隐藏，可在设置中显示已撤回' : '';
   }
   st.groups = groups;
 

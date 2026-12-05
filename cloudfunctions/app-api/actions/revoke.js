@@ -4,33 +4,30 @@
 'use strict';
 
 const C = require('../core/constants');
-const score = require('../core/score');
 const revokeCore = require('../core/revoke');
+const label = require('../core/label');
 const { err } = require('../lib/errors');
 const { withRoomTx, getDoc, listRecords, listBatches, memberId, txMember, newId, withoutId } = require('../lib/db');
 const { mergePending } = require('../lib/pending');
 const { applyRevokeResult } = require('../lib/apply');
 const guard = require('../lib/guard');
 
-const { ROOM_STATUS, MEMBER_STATE, RECORD_STATUS, RECORD_TYPE, BATCH_STATUS } = C;
+const { ROOM_STATUS, MEMBER_STATE } = C;
 
-function unitLabelOf(unit) {
-  if (!unit) return '';
-  if (unit.type === 'batch') return `本次对账 · ${unit.recordIds.length} 笔`;
-  const r = unit.records[0];
-  const typeText = r.type === RECORD_TYPE.PAY ? '指定支付' : r.type === RECORD_TYPE.CHARGE ? '指定收取' : '不指定收付';
-  return `${typeText} · ${r.amount} 分`;
+/** 整批撤回取批次文档（对账时间来自 batch.closedAt / createdAt） */
+function batchOf(unit, batches) {
+  if (!unit || unit.type !== 'batch' || !unit.batchId) return null;
+  return (batches || []).find((b) => b && b._id === unit.batchId) || null;
 }
 
-function rollbackDeltas(unit) {
-  const related = revokeCore.relatedPlayers(unit);
-  const map = {};
-  for (const oid of related) {
-    let delta = 0;
-    for (const r of unit.records) delta += score.rollbackDeltaOf(r, oid);
-    map[oid] = delta;
-  }
-  return related.map((oid) => ({ openid: oid, delta: map[oid] || 0 }));
+/** 撤回单位结构化展示视图（pending.revoke / 响应体共用；金额只给汇总整数分） */
+function unitViewOf(unit, batches) {
+  return label.revokeUnitLabel(unit, { batch: batchOf(unit, batches) });
+}
+
+/** 旧字段兼容：unitLabel 仍为拼好的字符串（供 revoke.request 响应体与 pending 展示） */
+function unitLabelOf(unit, batches) {
+  return unit ? unitViewOf(unit, batches).text : '';
 }
 
 async function revokeRequest(ctx, payload) {
@@ -53,17 +50,23 @@ async function revokeRequest(ctx, payload) {
   if (!unit) throw err('ERR_REVOKE_NOT_LATEST');
   if (!revokeCore.isTargetLatest(unit, targetType, targetId)) throw err('ERR_REVOKE_NOT_LATEST');
 
+  // 撤回确认对象：以回退量 delta 为准（零影响玩家不参与确认）——与 guard 入口口径一致
+  const affected = revokeCore.affectedPlayers(unit);
+  const affectedOpenids = affected.map((x) => x.openid);
+
   // 相关玩家必须都在房间内（未离场）
   const members = (await db.collection('room_members').where({ roomId }).limit(100).get()).data || [];
   const memberMap = {};
   for (const m of members) memberMap[m.openid] = m;
-  const related = revokeCore.relatedPlayers(unit);
-  if (!related.every((oid) => memberMap[oid] && memberMap[oid].state === MEMBER_STATE.ACTIVE)) {
+  if (!affectedOpenids.every((oid) => memberMap[oid] && memberMap[oid].state === MEMBER_STATE.ACTIVE)) {
     throw err('ERR_REVOKE_TARGET_LEFT');
   }
 
-  const requiredOpenids = related.filter((oid) => oid !== ctx.openid);
-  const deltas = rollbackDeltas(unit);
+  const requiredOpenids = affectedOpenids.filter((oid) => oid !== ctx.openid);
+  // applyCursor.memberDeltas 继续使用 rollbackDeltaMap 的派生结果（保持既有 apply 语义）
+  const memberDeltas = affected.map((x) => ({ openid: x.openid, delta: x.delta }));
+  const unitView = unitViewOf(unit, batches);
+  const unitLabel = unitLabelOf(unit, batches);
   const revokeId = newId('rev');
   const autoPass = requiredOpenids.length === 0;
   const doc = {
@@ -84,7 +87,7 @@ async function revokeRequest(ctx, payload) {
     applyCursor: {
       dir: 'rollback',
       recordIds: unit.recordIds.slice(),
-      memberDeltas: deltas,
+      memberDeltas,
       recIdx: 0,
       memIdx: 0
     },
@@ -106,7 +109,14 @@ async function revokeRequest(ctx, payload) {
             initiatorOpenid: ctx.openid,
             targetType: unit.type,
             targetIds: unit.recordIds.slice(),
-            unitLabel: unitLabelOf(unit),
+            unitLabel,
+            // unitAt 统一为毫秒时间戳（number），与 unitLabel 里的 HH:mm 同源
+            unitAt: unitView.unitAt,
+            // unitAmount 为整数「分」：max(Σ正 delta, Σ|负 delta|)
+            // （账平批次两者相等 = 批次 creditTotal；单笔自报只有一侧非零，取绝对值侧）
+            unitAmount: unitView.unitAmount,
+            // affected 为回退方向：[{openid, delta}]，delta 非零
+            affected,
             requiredOpenids,
             approvedOpenids: [],
             createdAt: now
@@ -119,7 +129,15 @@ async function revokeRequest(ctx, payload) {
 
   if (autoPass) await applyRevokeResult(db, revokeId);
   return {
-    data: { revokeId, requiredOpenids, unitLabel: unitLabelOf(unit), autoPassed: autoPass },
+    data: {
+      revokeId,
+      requiredOpenids,
+      unitLabel,
+      unitAt: unitView.unitAt,
+      unitAmount: unitView.unitAmount,
+      affected,
+      autoPassed: autoPass
+    },
     rev: null
   };
 }
