@@ -84,6 +84,37 @@
   line-height: 1;
 }
 
+/* 退出：最右、次要样式（左分隔 + 同色系低调图标），与样板 .icon-btn.exit 同形 */
+.rc-exit {
+  margin-left: 6rpx;
+  padding-left: 6rpx;
+  width: 80rpx;
+  border-left: 1rpx solid var(--line);
+  border-radius: 0 14rpx 14rpx 0;
+}
+
+.ic-exit::before {
+  content: '';
+  position: absolute;
+  right: 4rpx;
+  top: 7rpx;
+  bottom: 7rpx;
+  width: 10rpx;
+  border: 2rpx solid var(--ink-3);
+  border-left: none;
+  border-radius: 0 4rpx 4rpx 0;
+}
+
+.ic-exit::after {
+  content: '←';
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 26rpx;
+  line-height: 36rpx;
+  color: var(--ink-3);
+}
+
 .rc-tags {
   display: flex;
   flex-wrap: wrap;

@@ -1,4 +1,4 @@
-/* job-timer：每分钟执行 J-1~J-17（单文档认领去重，开发文档 5.6.2） */
+/* job-timer：每分钟执行 J-1~J-19（单文档认领去重，开发文档 5.6.2） */
 'use strict';
 
 const cloud = require('wx-server-sdk');

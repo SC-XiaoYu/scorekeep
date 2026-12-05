@@ -19,18 +19,18 @@
       statusTags="{{statusTags}}"
       pendingText="{{pendingText}}"
       settleModeText="{{settleModeText}}"
+      canExit="{{permissions.canExit}}"
       bind:copy="copyCode"
       bind:qrcode="showQr"
       bind:share="showShare"
+      bind:exitRoom="exitRoom"
     />
 
     <player-list
       members="{{members}}"
       meOpenid="{{me.openid}}"
       frozen="{{activeBatch && activeBatch.status === 'reconciling'}}"
-      canExit="{{permissions.canExit}}"
       bind:playerTap="onPlayerTap"
-      bind:exitRoom="exitRoom"
     />
 
     <batch-panel

@@ -155,6 +155,9 @@ test('P1-9/10/11 room.get 下发 pendingCharge、activeBatchId 与批次 diff', 
   assert.strictEqual(view.room.activeBatchId, batch.batchId);
   const b = view.batches.find((x) => x.batchId === batch.batchId);
   assert.strictEqual(b.diff, 10);
+  // R2：组头人称/时间需要批次发起者与收尾时间（收集期 closedAt=null，不得是 undefined）
+  assert.strictEqual(b.initiatorOpenid, 'A');
+  assert.strictEqual(b.closedAt, null);
 });
 
 test('P1-16 未配置 SHARE_SECRET 时不签发/不通过分享 token', () => {

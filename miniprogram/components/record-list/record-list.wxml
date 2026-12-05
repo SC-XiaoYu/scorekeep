@@ -11,35 +11,47 @@
     <empty-state title="{{emptyDesc}}" desc="每次记账都会同步给房间内所有人" />
   </view>
 
-  <block wx:for="{{groups}}" wx:key="key">
-    <!-- 批次组：组头（标题 / 应收应付 / 撤回本批 / 撤回影响范围）+ 批内记录 -->
-    <view wx:if="{{item.type === 'batch'}}" class="bgroup">
-      <view class="bhead">
-        <view class="bhead-left">
-          <view class="bhead-title-row">
-            <text class="bhead-title">{{item.title}}</text>
-            <text class="bhead-meta">应收 {{item.creditTotal}} · 应付 {{item.debitTotal}}</text>
+  <!-- 三类行同一套结构（R2）：批次组头与记录行共用 .record / .rec-main / .rec-text /
+       .rec-title / .rec-meta / .rec-arrow —— 同字号 / 行高 / 左内距 / 分隔线，无独立底色卡片感 -->
+  <block wx:for="{{groups}}" wx:for-index="gi" wx:key="key">
+    <view wx:if="{{item.type === 'batch'}}" class="record {{gi === 0 ? 'record-first' : ''}}">
+      <view class="rec-main" bindtap="onToggleGroup" data-batchid="{{item.batchId}}">
+        <view class="rec-text">
+          <view class="rec-title">
+            <text class="{{item.strike ? 'strike' : ''}}">{{item.titlePrefix}}</text>
+            <text wx:if="{{item.titleAmount !== null}}" class="rec-amount num {{item.amountClass}} {{item.strike ? 'strike' : ''}}">{{item.titleAmount}}</text>
+            <text wx:if="{{item.titleAmount !== null}}" class="rec-unit"> 分</text>
+            <text wx:for="{{item.tags}}" wx:for-item="tg" wx:key="*this" class="rec-tag {{tg === '对账' ? '' : 'rec-tag-bal'}}">{{tg}}</text>
           </view>
-          <text wx:if="{{item.revokeLine}}" class="bhead-revoke">{{item.revokeLine}}</text>
-          <text wx:if="{{item.hiddenHint}}" class="bhead-hint">{{item.hiddenHint}}</text>
+          <view class="rec-meta">{{item.metaText}}</view>
+          <view wx:if="{{item.revokeLine}}" class="rec-meta rec-meta-warn">{{item.revokeLine}}</view>
         </view>
-        <view class="bhead-right">
-          <view wx:if="{{item.canRevoke}}" class="ract ract-danger" catchtap="onRevokeBatch" data-batchid="{{item.batchId}}">撤回本批</view>
+        <text class="rec-arrow">{{openMap[item.batchId] ? '▾' : '▸'}}</text>
+      </view>
+      <!-- 收起态只渲染组头行；展开后才渲染批内记录与批次操作区 -->
+      <view wx:if="{{openMap[item.batchId]}}" class="batch-body">
+        <view class="batch-rows">
+          <record-item
+            wx:for="{{item.records}}"
+            wx:for-item="rec"
+            wx:for-index="ri"
+            wx:key="_id"
+            record="{{rec}}"
+            first="{{ri === 0}}"
+            expandDefault="{{rec.expandDefault}}"
+          />
+        </view>
+        <view wx:if="{{item.canRevokeBatch}}" class="batch-foot">
+          <view class="ract ract-danger" catchtap="onRevokeBatch" data-batchid="{{item.batchId}}">撤回本批</view>
         </view>
       </view>
-      <record-item
-        wx:for="{{item.records}}"
-        wx:for-item="rec"
-        wx:key="_id"
-        record="{{rec}}"
-        expandDefault="{{rec.expandDefault}}"
-      />
     </view>
 
     <!-- 单笔记录 -->
     <record-item
       wx:else
       record="{{item.record}}"
+      first="{{gi === 0}}"
       expandDefault="{{item.record.expandDefault}}"
       showRevoke="{{item.record.canRevoke}}"
       showRespond="{{item.record.needMyConfirm}}"

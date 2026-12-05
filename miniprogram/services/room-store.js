@@ -10,6 +10,9 @@ const label = require('../core/label');
 const { watchRoom } = require('./watch');
 const { SYNC_MODE, SYNC_POLL_MS } = require('../config');
 
+/** R1：行内「对账」标签后的第二个标签只放批次态（与第二行状态文字去重） */
+const BATCH_STATE_TAGS = ['账平', '待对账', '撤回待确认'];
+
 const st = {
   phase: 'idle',
   conn: 'on',
@@ -73,7 +76,34 @@ function invalidTypeOf(r) {
   return '';
 }
 
-/** 批次分组初始结构（组头壳与正常分组共用，避免字段漂移） */
+/** 批次文档缺失时的兜底：用组内「不指定收付」记录还原 entries，保证组头人称净变化可算 */
+function fallbackBatchOfGroup(group) {
+  const records = (group && group.records) || [];
+  const first = records[0] || {};
+  return {
+    status: 'balanced',
+    createdAt: first.createdAt,
+    entries: records
+      .filter((r) => r && r.type === 'unspecified' && r.creatorOpenid)
+      .map((r) => ({ openid: r.creatorOpenid, direction: r.direction, amount: r.amount }))
+  };
+}
+
+/**
+ * 组头第二行状态（R1）：撤回待确认 > 已撤回 > 可见记录的非生效状态 > 已生效。
+ * 批次态「账平 / 待对账」改由行内 tags 承载，第二行只放记录自身状态（与样板「HH:mm · 已生效」同口径）。
+ */
+function groupStatusText(records, revokeIds) {
+  const list = records || [];
+  const ids = revokeIds || [];
+  if (list.some((r) => ids.indexOf(r._id) >= 0)) return '撤回待确认';
+  if (list.length && list.every((r) => r.status === 'revoked')) return '已撤回';
+  const pending = list.find((r) => r.status !== 'effective');
+  if (pending) return label.recordStatusMeta(pending.status, false).text;
+  return '已生效';
+}
+
+/** 批次分组初始结构（批次组与单笔组共用字段，避免漂移） */
 function batchGroupOf(batchId, batchById, now) {
   const batch = batchById[batchId] || {};
   return {
@@ -102,6 +132,10 @@ function decorate() {
   const latest = st.latestUnit || {};
   // S5：记录「来源去向」默认展开（默认 false → 组件行为与旧版一致）
   const expandDefault = prefs.expandRecordDetails();
+  // R1：组头人称要显示「该批发起者昵称」，取不到昵称时由 label 回落为「发起者」
+  const nickMap = Object.create(null);
+  for (const m of st.members || []) nickMap[m.openid] = m.nickName || '';
+  const nicknameOf = (oid) => (oid ? nickMap[oid] || '' : '');
 
   st.members = (st.members || []).map((m) =>
     Object.assign({}, m, {
@@ -128,15 +162,30 @@ function decorate() {
     if (r.type === 'unspecified') amountClass = r.direction === 'credit' ? 'pos' : 'neg';
     else if (r.toOpenid === meOpenid) amountClass = 'pos';
     else if (r.fromOpenid === meOpenid) amountClass = 'neg';
+    // R1：三类行统一字段 —— 行状态文字只取记录自身存储态（批次态「账平/待对账」改由 tags 承载）
+    const storageMeta = label.recordStatusMeta(r.status, pendingRevoke);
+    const rowTimeText = format.timeText(r.createdAt, now);
+    const tags = [];
+    if (r.batchId) {
+      tags.push('对账');
+      // 第二个标签只放批次态（账平 / 待对账 / 撤回待确认），避免与第二行状态重复
+      if (BATCH_STATE_TAGS.indexOf(meta.text) >= 0) tags.push(meta.text);
+    }
+    const amountNumber = amountMatch ? Number(amountMatch[2]) : null;
     const item = Object.assign({}, r, {
       mainText,
       mainPrefix: amountMatch ? amountMatch[1] : mainText,
+      // R1 统一字段：标题前缀 / 金额 / 着色 / 标签 / 第二行（HH:mm · 状态）
+      titlePrefix: amountMatch ? amountMatch[1] : mainText,
+      titleAmount: amountNumber,
+      tags,
+      metaText: rowTimeText ? `${rowTimeText} · ${storageMeta.text}` : storageMeta.text,
       statusText: meta.text,
       tone: meta.tone,
       strike: meta.strike,
       // S3：撤回期间在行内追加「我 ±N」（回退量符号与后端一致）
       revokeMineText: pendingRevoke ? label.revokeMineText(revoke.affected, meOpenid) : '',
-      timeText: format.timeText(r.createdAt, now),
+      timeText: rowTimeText,
       amountText: amountMatch ? `${amountMatch[2]} 分` : '',
       amountClass,
       expandDefault
@@ -175,13 +224,7 @@ function decorate() {
 
   const hideInvalid = prefs.hideInvalid();
   const shownInvalid = hideInvalid ? prefs.showInvalidTypes() : [];
-  // 整批已撤回映射：必须在按设置过滤「之前」算 —— 否则整批 revoked 被隐藏后组头与记录一起消失，
-  // 「本次对账 · 已撤回」（PRD 4.8.4）默认不可达。只标记「批内记录全部 revoked」的批次。
-  const batchAllRevoked = Object.create(null);
-  for (const r of st.records) {
-    if (!r.batchId) continue;
-    batchAllRevoked[r.batchId] = batchAllRevoked[r.batchId] !== false && r.status === 'revoked';
-  }
+  // R1：整批已撤回不再保留「仅组头壳」—— 整批记录被设置过滤后，该批整组不输出（组头壳与提示行一并移除）。
   st.records = st.records.filter((r) => {
     if (!hideInvalid) return true;
     const type = invalidTypeOf(r);
@@ -205,41 +248,45 @@ function decorate() {
     }
   }
 
-  // 整批已撤回但批内记录全部被设置隐藏：保留仅组头壳，保证「本次对账 · 已撤回」可达（不改单笔隐藏语义）
-  for (const batchId of Object.keys(batchAllRevoked)) {
-    if (!batchAllRevoked[batchId] || groupIndex[batchId] !== undefined) continue;
-    const shell = batchGroupOf(batchId, batchById, now);
-    shell.records = [];
-    shell.shell = true;
-    // 全批已撤回的记录不再是「最近一笔」，组头不提供撤回入口
-    shell.canRevoke = false;
-    groupIndex[batchId] = groups.length;
-    groups.push(shell);
-  }
+  // R1：整批已撤回不再保留「仅组头壳」（原 shell + hiddenHint 分支已删除）：整批记录被设置过滤时该批不出现。
 
-  // 组头元数据（S3）：撤回影响范围 / 全批已撤回（PRD 4.8.4）；纯函数 label.recordGroupMeta
+  // 组头展示信息（R1 人称标题 + 时间/状态下移；S3 撤回影响范围 / 全批已撤回）
   for (const g of groups) {
     if (g.type !== 'batch') continue;
-    // 批次文档缺失时按账平兜底，保持与 g.status 默认值一致（不让标题落到「收集中」）
-    const batch = batchById[g.batchId] || { status: 'balanced' };
-    const allRevoked = g.records.length
-      ? g.records.every((r) => r.status === 'revoked')
-      : batchAllRevoked[g.batchId] === true;
+    // 批次文档缺失时按账平兜底，并用组内「不指定收付」记录还原 entries（保持人称口径可算）
+    const batch = batchById[g.batchId] || fallbackBatchOfGroup(g);
+    const allRevoked = g.records.length > 0 && g.records.every((r) => r.status === 'revoked');
     const targetsGroup =
       !!revoke && (revoke.targetIds || []).some((id) => g.records.some((rec) => rec._id === id));
     const meta = label.recordGroupMeta(batch, {
       allRevoked,
       revokeScope: targetsGroup ? revoke : null,
-      now
+      now,
+      meOpenid,
+      nameOf: nicknameOf,
+      timeText: g.timeText,
+      statusText: groupStatusText(g.records, revokeIds)
     });
+    // 组头展示字段（与记录行同名，R2 用一套 WXML 渲染）
     g.title = meta.title;
+    g.titlePrefix = meta.titlePrefix;
+    g.titleAmount = meta.titleAmount;
+    g.amountClass = meta.amountClass;
+    g.tag = meta.tag;
+    g.tags = meta.tags;
+    g.metaText = meta.metaText;
+    g.statusText = meta.statusText;
+    // 批次默认收起（不记忆展开状态，R2 直接用 collapsed 初始化）
+    g.collapsed = true;
+    // 撤回本批入口（仅最近一次计分单位可撤），R2 据此决定按钮是否渲染
+    g.canRevokeBatch = g.canRevoke;
+    g.strike = meta.allRevoked;
+    g.statusTitle = meta.statusTitle;
     g.tone = meta.tone;
     g.allRevoked = meta.allRevoked;
     g.revokeLine = meta.revokeLine;
     g.revokePeople = meta.revokePeople;
     g.revokeAmount = meta.revokeAmount;
-    // 组头壳专用提示：记录被设置隐藏时说明原因与出路（不改变单笔记录的既有隐藏语义）
-    g.hiddenHint = g.shell && meta.allRevoked ? '记录已按设置隐藏，可在设置中显示已撤回' : '';
   }
   st.groups = groups;
 

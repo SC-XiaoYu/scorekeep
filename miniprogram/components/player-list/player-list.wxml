@@ -21,7 +21,6 @@
       </view>
     </view>
     <view class="pscore num {{item.scoreClass}}">{{item.scoreText}}</view>
-    <view wx:if="{{item.isMe && canExit && !item.isLeave}}" class="pexit" bindtap="onExit">退出</view>
   </view>
   <view wx:if="{{frozen}}" class="frozen-tip">对账进行中，净分暂缓刷新</view>
 </view>

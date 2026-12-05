@@ -1,60 +1,117 @@
-.ritem {
-  display: flex;
-  align-items: flex-start;
-  padding: 16rpx 0;
-  border-bottom: 1rpx solid var(--line-2);
+/* 记录行（R2）：与 record-list 的批次组头同一套结构 —— 行容器 .record、可点行 .rec-main、
+   文本两层 .rec-text + .rec-title + .rec-meta、右侧 .rec-arrow。组件样式隔离，故同名样式双份定义。 */
+.record {
+  border-top: 1rpx solid var(--line-2);
 }
 
-.rmain-wrap {
-  flex: 1;
-  min-width: 0;
+.record.record-first {
+  border-top: 0;
 }
 
-.rline {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10rpx;
-}
-
-.rmain {
-  font-size: 27rpx;
-  color: var(--ink);
-}
-
-.rstatus {
-  flex-shrink: 0;
-}
-
-.rmeta {
-  margin-top: 4rpx;
+.rec-main {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 12rpx;
-  flex-wrap: wrap;
+  padding: 14rpx 0 12rpx;
+  text-align: left;
 }
 
-.rsource {
+.rec-text {
+  flex: 1;
+  min-width: 0;
+  display: block;
+}
+
+.rec-title {
+  display: block;
+  font-size: 26rpx;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.rec-amount {
+  font-weight: 700;
+}
+
+.rec-unit {
+  color: var(--ink);
+}
+
+.rec-meta {
+  display: block;
+  margin-top: 4rpx;
   font-size: 21rpx;
+  line-height: 1.35;
   color: var(--ink-3);
-  background: var(--line-2);
-  padding: 2rpx 10rpx;
-  border-radius: 8rpx;
+  font-variant-numeric: tabular-nums;
 }
 
-.ractions {
+.rec-meta-warn {
+  color: var(--warn);
+}
+
+.rec-arrow {
+  font-size: 20rpx;
+  line-height: 1;
+  color: var(--ink-3);
+  flex-shrink: 0;
+}
+
+/* 行内小标签：对账（次要）/ 账平（品牌色），与样板 .rbatch / .bal 同形 */
+.rec-tag {
+  display: inline-block;
+  margin-left: 10rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 10rpx;
+  font-size: 19rpx;
+  font-weight: 500;
+  line-height: 1.4;
+  vertical-align: 2rpx;
+  white-space: nowrap;
+  background: var(--bg);
+  color: var(--ink-3);
+}
+
+.rec-tag-bal {
+  background: var(--brand-50);
+  color: var(--brand-700);
+  font-weight: 600;
+}
+
+/* 展开后的明细区（来源去向） */
+.rec-details {
   display: flex;
-  align-items: center;
-  gap: 10rpx;
-  margin-left: 12rpx;
+  flex-direction: column;
+  gap: 6rpx;
+  margin: 0 0 16rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 18rpx;
+  background: var(--bg);
+}
+
+.rd-line {
+  display: block;
+  font-size: 21rpx;
+  line-height: 1.55;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 单笔操作区：仅展开后出现（撤回 / 处理 / 取消） */
+.rec-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12rpx;
+  margin-top: 6rpx;
 }
 
 .ract {
-  font-size: 23rpx;
-  color: var(--ink-2);
-  padding: 8rpx 14rpx;
+  font-size: 22rpx;
+  padding: 8rpx 16rpx;
   border-radius: 12rpx;
-  background: var(--bg);
+  background: var(--card);
+  color: var(--ink-2);
   white-space: nowrap;
 }
 
@@ -62,49 +119,4 @@
   color: var(--brand-700);
   background: var(--brand-50);
   font-weight: 600;
-}
-
-.rmain.pos {
-  color: var(--pos);
-}
-
-.rmain.neg {
-  color: var(--neg);
-}
-.rstate {
-  font-size: 21rpx;
-  color: var(--ink-3);
-}
-
-.rstate-warn {
-  color: var(--warn);
-}
-
-.rstate-danger {
-  color: var(--danger);
-}
-
-.rstate-brand {
-  color: var(--brand-700);
-}
-.rbatch {
-  font-size: 23rpx;
-  color: var(--ink-3);
-  margin-left: 4rpx;
-}
-
-.rdetails {
-  margin-top: 8rpx;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6rpx;
-}
-
-.rdetail {
-  font-size: 21rpx;
-  color: var(--ink-3);
-  background: var(--line-2);
-  border-radius: 8rpx;
-  padding: 3rpx 10rpx;
 }

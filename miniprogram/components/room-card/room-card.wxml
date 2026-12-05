@@ -14,6 +14,11 @@
         <view class="rc-ic ic-share"></view>
         <text>分享</text>
       </view>
+      <!-- 退出：最右、次要样式（左分隔 + 低调色），仅可退出时出现 -->
+      <view wx:if="{{canExit}}" class="rc-act rc-exit" bindtap="onExit" hover-class="rc-hover">
+        <view class="rc-ic ic-exit"></view>
+        <text>退出</text>
+      </view>
     </view>
   </view>
   <view class="rc-tags">

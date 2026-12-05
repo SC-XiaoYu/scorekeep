@@ -8,7 +8,9 @@ Component({
     expandDefault: { type: Boolean, value: false },
     showRevoke: { type: Boolean, value: false },
     showRespond: { type: Boolean, value: false },
-    showCancel: { type: Boolean, value: false }
+    showCancel: { type: Boolean, value: false },
+    // R2：列表/批次内首行不叠分隔线（组件样式隔离，父级 :first-child 选择器无法穿透）
+    first: { type: Boolean, value: false }
   },
   data: { expanded: false },
   lifetimes: {
@@ -17,11 +19,13 @@ Component({
     }
   },
   methods: {
+    /** 收起态右侧只有展开箭头；无可展开内容时不切换状态（避免空白展开区） */
+    expandable() {
+      const record = this.data.record || {};
+      return (!!record.details && record.details.length > 0) || !!this.data.showRevoke || !!this.data.showRespond || !!this.data.showCancel;
+    },
     onTap() {
-      const record = this.data.record;
-      if (record && record.details && record.details.length) {
-        this.setData({ expanded: !this.data.expanded });
-      }
+      if (this.expandable()) this.setData({ expanded: !this.data.expanded });
       this.triggerEvent('tap', { record: this.data.record });
     },
     onRevoke() {

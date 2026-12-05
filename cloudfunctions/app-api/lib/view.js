@@ -135,6 +135,9 @@ async function buildRoomView(db, room, openid, opts) {
       batchId: b._id,
       status: b.status,
       createdAt: b.createdAt,
+      // R2：组头人称「我无关 → 显示对账发起者昵称」需要发起者 openid；时间口径取 closedAt || createdAt
+      initiatorOpenid: b.initiatorOpenid || null,
+      closedAt: b.closedAt || null,
       closeTrigger: b.closeTrigger || null,
       creditTotal: b.creditTotal || 0,
       debitTotal: b.debitTotal || 0,

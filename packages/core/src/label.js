@@ -108,7 +108,7 @@ function recordMainText(record, meOpenid, nameOf) {
   }
 }
 
-/** 批次组头文案 */
+/** 批次组头文案（R1 起仅保留为 statusTitle 兼容字段，组头标题改由 batchPersonMeta 给出） */
 function batchHeaderText(batch) {
   if (!batch) return '';
   if (batch.status === C.BATCH_STATUS.BALANCED) return '本次对账 · 账平';
@@ -117,6 +117,116 @@ function batchHeaderText(batch) {
   }
   if (batch.status === C.BATCH_STATUS.RECONCILING) return '本次对账 · 对账中';
   return '本次对账 · 收集中';
+}
+
+/**
+ * 批次内每个人的净变化（正 = 收到，负 = 支付；单位「分」）。
+ * 主口径 = matchings（fromOpenid 视为支付、toOpenid 视为收到）；
+ * 账不平批次（matchings 为空）或申报人未进入配平结果时，按 entries 方向补算 ——
+ * 覆盖「我是该批不指定记录申报人、但没出现在 matchings 里」的场景。
+ * @param {object} batch {matchings?:Array, entries?:Array}
+ * @returns {Object<string, number>} openid → 净变化
+ */
+function batchNetByOpenid(batch) {
+  const b = batch || {};
+  const net = Object.create(null);
+  const add = (openid, delta) => {
+    if (!openid) return;
+    net[openid] = (net[openid] || 0) + delta;
+  };
+  for (const m of Array.isArray(b.matchings) ? b.matchings : []) {
+    if (!m) continue;
+    const amount = Number(m.amount) || 0;
+    add(m.fromOpenid, -amount);
+    add(m.toOpenid, amount);
+  }
+  for (const e of Array.isArray(b.entries) ? b.entries : []) {
+    if (!e || !e.openid) continue;
+    // 已进入配平结果的人不再叠加 entries（否则账平批次会双算）
+    if (Object.prototype.hasOwnProperty.call(net, e.openid)) continue;
+    add(e.openid, e.direction === DIRECTION.CREDIT ? Number(e.amount) || 0 : -(Number(e.amount) || 0));
+  }
+  return net;
+}
+
+/**
+ * 组头人称（样板 P5-2 四条规则，双端共享纯函数）
+ * 1) 我在该批净变化 ≠ 0 → 人称「我」，金额 = |我的净变化|，方向按符号；
+ * 2) 我无记录 / 净变化 = 0，且发起者不是「我」→ 人称 = 发起者昵称（取不到 → 「发起者」），
+ *    金额 = 发起者在该批的净变化；绝不回落成「对账」或空白；
+ * 3) 人称所指的人净变化 = 0 → 「{人称} 无变化」，不带金额、不带 pos/neg；
+ * 4) 边界：我无变化且发起者正是「我」→ 仍是「我 无变化」（不显示昵称、不显示别人的金额）。
+ * @param {object} batch {initiatorOpenid?, matchings?, entries?}
+ * @param {{meOpenid?:string, nameOf?:Function}} [opts] nameOf(openid) → 昵称；返回空串表示取不到
+ * @returns {{personOpenid:string,personName:string,personIsMe:boolean,initiatorOpenid:string,
+ *   amount:number,noChange:boolean,amountClass:string,titlePrefix:string,titleAmount:number|null,title:string}}
+ */
+function batchPersonMeta(batch, opts) {
+  const o = opts || {};
+  const b = batch || {};
+  const meOpenid = String(o.meOpenid || '');
+  const nameOf = typeof o.nameOf === 'function' ? o.nameOf : () => '';
+  const net = batchNetByOpenid(b);
+  const initiatorOpenid = String(b.initiatorOpenid || '');
+  const has = (openid) => !!openid && Object.prototype.hasOwnProperty.call(net, openid);
+  const netOf = (openid) => (openid ? Number(net[openid]) || 0 : 0);
+  const meNet = netOf(meOpenid);
+
+  let personOpenid = '';
+  let personName = '';
+  let personIsMe = false;
+  let amount = 0;
+  if (meOpenid && meNet !== 0) {
+    // 规则 1：我相关
+    personOpenid = meOpenid;
+    personName = '我';
+    personIsMe = true;
+    amount = meNet;
+  } else if (initiatorOpenid && initiatorOpenid !== meOpenid) {
+    // 规则 2：我无关 → 发起者
+    personOpenid = initiatorOpenid;
+    personName = String(nameOf(initiatorOpenid) || '').trim() || '发起者';
+    amount = netOf(initiatorOpenid);
+  } else if (initiatorOpenid) {
+    // 规则 4：我无变化且发起者就是我
+    personOpenid = meOpenid || initiatorOpenid;
+    personName = '我';
+    personIsMe = true;
+    amount = meNet;
+  } else if (has(meOpenid)) {
+    // 发起者字段缺失（客户端批次视图未带该字段）：我有记录但净变化为 0 → 我
+    personOpenid = meOpenid;
+    personName = '我';
+    personIsMe = true;
+    amount = meNet;
+  } else {
+    // 规则 2 兜底：发起者取不到 → 固定「发起者」
+    personOpenid = '';
+    personName = '发起者';
+    amount = 0;
+  }
+
+  const absAmount = Math.abs(amount);
+  const noChange = absAmount === 0;
+  let amountClass = '';
+  let titlePrefix = `${personName} 无变化`;
+  if (!noChange) {
+    amountClass = amount > 0 ? 'pos' : 'neg';
+    titlePrefix = `${personName} ${amount > 0 ? '收到' : '支付'} `;
+  }
+  const titleAmount = noChange ? null : absAmount;
+  return {
+    personOpenid,
+    personName,
+    personIsMe,
+    initiatorOpenid,
+    amount,
+    noChange,
+    amountClass,
+    titlePrefix,
+    titleAmount,
+    title: noChange ? titlePrefix : `${titlePrefix}${absAmount} 分`
+  };
 }
 
 /**
@@ -165,11 +275,19 @@ function revokeScopeSummary(scope, opts) {
 }
 
 /**
- * 批次组头元数据（S3）：标题 / 色调 / 影响范围行 / 全批已撤回（PRD 4.8.4）
+ * 批次组头展示信息（R1：人称标题 + 时间/状态下移；S3：撤回影响范围 / 全批已撤回）
+ * 标题 = 人称 + 支付/收到 + 金额（无变化时不带金额），与记录行同一套字段名；
+ * 时间与状态下移到 metaText（「HH:mm · 已生效」），组头标题行不再含时间与「应收/应付」。
  * 优先级：全批 revoked > 批次存储态；撤回影响行仅在 pending 指向本批时由调用方注入。
  * @param {object} batch
- * @param {{revokeScope?:object, allRevoked?:boolean, now?:number}} [opts]
- * @returns {{title:string,tone:string,derived:string,allRevoked:boolean,
+ * @param {{revokeScope?:object, allRevoked?:boolean, now?:number,
+ *   meOpenid?:string, nameOf?:Function, timeText?:string, statusText?:string}} [opts]
+ *   meOpenid / nameOf 用于人称解析；timeText 由调用方按 closedAt || createdAt 预格式化；
+ *   statusText 为组头第二行状态（常态「已生效」，可见记录非生效或撤回时由调用方给定）
+ * @returns {{title:string,titlePrefix:string,titleAmount:number|null,amountClass:string,
+ *   tag:string,tags:string[],metaText:string,statusText:string,timeText:string,
+ *   personOpenid:string,personName:string,personIsMe:boolean,noChange:boolean,
+ *   statusTitle:string,tone:string,derived:string,allRevoked:boolean,
  *   creditTotal:number,debitTotal:number,diff:number,closeTrigger:string|null,
  *   revokePeople:number,revokeAmount:number,revokeLine:string}}
  */
@@ -178,8 +296,27 @@ function recordGroupMeta(batch, opts) {
   const b = batch || {};
   const allRevoked = !!o.allRevoked;
   const scope = o.revokeScope ? revokeScopeSummary(o.revokeScope, { now: o.now }) : null;
+  const person = batchPersonMeta(b, { meOpenid: o.meOpenid, nameOf: o.nameOf });
+  const timeText = String(o.timeText || '').trim();
+  const statusText = String(o.statusText || '').trim() || (allRevoked ? '已撤回' : '已生效');
   return {
-    title: allRevoked ? '本次对账 · 已撤回' : batchHeaderText(b),
+    // 组头展示（与记录行同名字段）
+    title: person.title,
+    titlePrefix: person.titlePrefix,
+    titleAmount: person.titleAmount,
+    amountClass: person.amountClass,
+    tag: '对账',
+    tags: ['对账'],
+    metaText: timeText ? `${timeText} · ${statusText}` : statusText,
+    statusText,
+    timeText,
+    // 人称解析结果（便于 R2 做「无变化」等分支）
+    personOpenid: person.personOpenid,
+    personName: person.personName,
+    personIsMe: person.personIsMe,
+    noChange: person.noChange,
+    // 兼容字段（批次状态文案 / 影响范围行）
+    statusTitle: allRevoked ? '本次对账 · 已撤回' : batchHeaderText(b),
     tone: allRevoked ? 'muted' : b.status === C.BATCH_STATUS.CANCELLED ? 'danger' : 'brand',
     derived: allRevoked ? 'all_revoked' : b.status || '',
     allRevoked,
@@ -374,6 +511,8 @@ module.exports = {
   recordRowStatus,
   recordMainText,
   batchHeaderText,
+  batchNetByOpenid,
+  batchPersonMeta,
   recordGroupMeta,
   revokeScopeSummary,
   scoreText,

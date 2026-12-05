@@ -1,22 +1,26 @@
-<view class="ritem" bindtap="onTap">
-  <view class="rmain-wrap">
-    <view class="rline">
-      <text class="rmain {{record.strike ? 'strike' : ''}}">{{record.mainPrefix}}</text>
-      <text wx:if="{{record.amountText}}" class="rmain num {{record.amountClass}} {{record.strike ? 'strike' : ''}}">{{record.amountText}}</text>
-      <text wx:if="{{record.batchLabel}}" class="rbatch">{{record.batchLabel}}</text>
+<view class="record {{first ? 'record-first' : ''}}">
+  <view class="rec-main" bindtap="onTap">
+    <view class="rec-text">
+      <view class="rec-title">
+        <text class="{{record.strike ? 'strike' : ''}}">{{record.titlePrefix}}</text>
+        <text wx:if="{{record.titleAmount !== null}}" class="rec-amount num {{record.amountClass}} {{record.strike ? 'strike' : ''}}">{{record.titleAmount}}</text>
+        <text wx:if="{{record.titleAmount !== null}}" class="rec-unit"> 分</text>
+        <text wx:for="{{record.tags}}" wx:for-item="tg" wx:key="*this" class="rec-tag {{tg === '对账' ? '' : 'rec-tag-bal'}}">{{tg}}</text>
+      </view>
+      <view class="rec-meta {{record.tone === 'warn' ? 'rec-meta-warn' : ''}}">
+        <text>{{record.metaText}}</text>
+        <text wx:if="{{record.revokeMineText}}"> · {{record.revokeMineText}}</text>
+      </view>
     </view>
-    <view wx:if="{{expanded && record.details && record.details.length}}" class="rdetails">
-      <text wx:for="{{record.details}}" wx:key="*this" class="rdetail">{{item}}</text>
-    </view>
-    <view class="rmeta">
-      <text class="tiny">{{record.timeText}}</text>
-      <text wx:if="{{record.statusText}}" class="rstate rstate-{{record.tone}}">· {{record.statusText}}</text>
-      <text wx:if="{{record.revokeMineText}}" class="rstate rstate-{{record.tone}}">· {{record.revokeMineText}}</text>
-    </view>
+    <text wx:if="{{(record.details && record.details.length) || showRevoke || showRespond || showCancel}}" class="rec-arrow">{{expanded ? '▾' : '▸'}}</text>
   </view>
-  <view class="ractions">
-    <view wx:if="{{showRevoke}}" class="ract" catchtap="onRevoke">撤回</view>
-    <view wx:if="{{showRespond}}" class="ract ract-primary" catchtap="onRespond">处理</view>
-    <view wx:if="{{showCancel}}" class="ract" catchtap="onCancel">取消</view>
+  <!-- 展开区：来源去向明细 + 撤回 / 处理 / 取消（收起态右侧只有展开箭头） -->
+  <view wx:if="{{expanded && ((record.details && record.details.length) || showRevoke || showRespond || showCancel)}}" class="rec-details">
+    <text wx:for="{{record.details}}" wx:key="*this" class="rd-line">{{item}}</text>
+    <view wx:if="{{showRevoke || showRespond || showCancel}}" class="rec-foot">
+      <view wx:if="{{showRevoke}}" class="ract" catchtap="onRevoke">撤回</view>
+      <view wx:if="{{showRespond}}" class="ract ract-primary" catchtap="onRespond">处理</view>
+      <view wx:if="{{showCancel}}" class="ract" catchtap="onCancel">取消</view>
+    </view>
   </view>
 </view>
