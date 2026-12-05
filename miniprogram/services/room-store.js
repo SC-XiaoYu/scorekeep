@@ -162,14 +162,17 @@ function decorate() {
     if (r.type === 'unspecified') amountClass = r.direction === 'credit' ? 'pos' : 'neg';
     else if (r.toOpenid === meOpenid) amountClass = 'pos';
     else if (r.fromOpenid === meOpenid) amountClass = 'neg';
-    // R1：三类行统一字段 —— 行状态文字只取记录自身存储态（批次态「账平/待对账」改由 tags 承载）
-    const storageMeta = label.recordStatusMeta(r.status, pendingRevoke);
+    // R1：三类行统一字段 —— 批次态「账平/待对账」由 tags 承载，第二行只放记录自身状态
+    // 批内行：第二行用纯存储态（不传 revokePending），避免与 tags 里的批次态重复
+    // 单笔行：无 tags 承载派生态，第二行必须用派生态，否则撤回期间看不到「撤回待确认」
+    const storageMeta = label.recordStatusMeta(r.status, false);
+    const rowMeta = r.batchId ? storageMeta : label.recordStatusMeta(r.status, pendingRevoke);
     const rowTimeText = format.timeText(r.createdAt, now);
     const tags = [];
     if (r.batchId) {
       tags.push('对账');
-      // 第二个标签只放批次态（账平 / 待对账 / 撤回待确认），避免与第二行状态重复
-      if (BATCH_STATE_TAGS.indexOf(meta.text) >= 0) tags.push(meta.text);
+      // 第二个标签只放批次态（账平 / 待对账 / 撤回待确认）；与第二行存储态文案相同时不再重复出一枚标签
+      if (BATCH_STATE_TAGS.indexOf(meta.text) >= 0 && meta.text !== storageMeta.text) tags.push(meta.text);
     }
     const amountNumber = amountMatch ? Number(amountMatch[2]) : null;
     const item = Object.assign({}, r, {
@@ -179,7 +182,7 @@ function decorate() {
       titlePrefix: amountMatch ? amountMatch[1] : mainText,
       titleAmount: amountNumber,
       tags,
-      metaText: rowTimeText ? `${rowTimeText} · ${storageMeta.text}` : storageMeta.text,
+      metaText: rowTimeText ? `${rowTimeText} · ${rowMeta.text}` : rowMeta.text,
       statusText: meta.text,
       tone: meta.tone,
       strike: meta.strike,

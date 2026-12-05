@@ -2,8 +2,10 @@
 /* S3：记录行状态优先级（缺口 A：撤回待确认不得被账平覆盖）+ 批次组头元数据
  * C-S3A 撤回待确认优先于账平/待对账；C-S3B 非撤回账平回归（含各存储态）；
  * C-S3C 全批 revoked → 组头「已撤回」；C-S3D 撤回期间组头影响范围（只整数「分」）；
- * C-S3E 组头常态标题/色调 + 页面接线静态守卫；C-S3F store.decorate 端到端接线；
- * C-S3G（T16 修复）默认设置下整批撤回仍保留仅组头壳。
+ * C-S3E 组头常态标题/金额/色调 + 页面接线静态守卫；C-S3F store.decorate 端到端接线；
+ * C-S3G（T16 修复）默认设置下整批撤回仍保留仅组头壳；
+ * C-S3H 批内行状态不重复（批次态走 tags、第二行只放存储态）；
+ * C-S3I 单笔行第二行用派生态（撤回期间显示「撤回待确认」）；C-S3J 批内行对照（批次态只走 tags）。
  */
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -137,7 +139,8 @@ test('C-S3E 页面接线静态守卫：store 复用纯函数、WXML 渲染组头
 
   const listWxml = read('miniprogram/components/record-list/record-list.wxml');
   assert.ok(listWxml.indexOf('class="record') >= 0, '批次分支需渲染组头行（与记录行同一行容器类 .record）');
-  assert.ok(listWxml.indexOf('{{item.titlePrefix}}') >= 0, '组头需渲染人称标题（R1 titlePrefix + 金额）');
+  assert.ok(listWxml.indexOf('{{item.titlePrefix}}') >= 0, '组头需渲染人称标题（R1 titlePrefix）');
+  assert.ok(listWxml.indexOf('{{item.titleAmount}}') >= 0, '组头需渲染金额（R1 titleAmount）');
   assert.ok(listWxml.indexOf('{{item.revokeLine}}') >= 0, '撤回期间组头需渲染影响范围');
   assert.ok(listWxml.indexOf('onRevokeBatch') >= 0, '组头需保留撤回本批入口');
   assert.ok(!/¥|\$/.test(listWxml), 'WXML 不得出现货币符号');
@@ -265,4 +268,138 @@ test('C-S3G 默认设置下整批已撤回：整组不输出（R1 删除仅组�
   assert.strictEqual(mixedGroup.records.length, 1, '可见记录保留');
   assert.strictEqual(mixedGroup.allRevoked, false, '部分记录未撤回不得标为已撤回');
   assert.strictEqual(mixedGroup.hiddenHint, undefined, '组头壳提示字段已删除');
+});
+
+test('C-S3H 批内行状态不重复：批次态只走 tags，第二行 metaText 只放记录自身存储态', () => {
+  const members = [
+    { openid: 'A', nickName: '小A' },
+    { openid: 'B', nickName: '小B' }
+  ];
+  // 与 room-store.js 的 BATCH_STATE_TAGS 同口径（只这三枚文案由 tags 承载）
+  const BATCH_TAGS = ['账平', '待对账', '撤回待确认'];
+
+  function decorateWith(records, batchStatus, revoke) {
+    const st = store.get();
+    Object.assign(st, {
+      room: { status: 'playing', pending: { revoke: revoke || null }, activeBatchId: null },
+      me: { openid: 'A' },
+      members,
+      records,
+      batches: [
+        { _id: 'b1', status: batchStatus, creditTotal: 20, debitTotal: 20, diff: 0, createdAt: T12, closedAt: T12 }
+      ],
+      latestUnit: null,
+      permissions: {},
+      pendingCharge: null
+    });
+    store.decorate();
+    return st;
+  }
+
+  const rowOf = (status) => [
+    { _id: 'r1', type: 'unspecified', direction: 'credit', creatorOpenid: 'A', amount: 20, status, batchId: 'b1', createdAt: T12, seq: 1 }
+  ];
+
+  // 四类场景：账平 / 对账中 / 对账中且记录自身仍是 pending_reconcile / 撤回期间
+  const cases = [
+    { name: '账平批次 + 已生效', batchStatus: 'balanced', status: 'effective', revoke: null, tag: '账平', storage: '已生效' },
+    { name: '对账中批次 + 已生效', batchStatus: 'collecting', status: 'effective', revoke: null, tag: '待对账', storage: '已生效' },
+    { name: '对账中批次 + 记录自身待对账', batchStatus: 'reconciling', status: 'pending_reconcile', revoke: null, tag: null, storage: '待对账' },
+    { name: '撤回期间 + 已生效', batchStatus: 'balanced', status: 'effective', revoke: pendingRevoke(), tag: '撤回待确认', storage: '已生效' }
+  ];
+
+  for (const c of cases) {
+    const row = decorateWith(rowOf(c.status), c.batchStatus, c.revoke).records[0];
+    assert.ok(row, `记录缺失：${c.name}`);
+    // 第二行只放记录自身存储态（label.recordStatusMeta(r.status, false)），不承载派生态 / 批次态
+    assert.ok(row.metaText.indexOf(c.storage) >= 0, `${c.name}：第二行应为存储态「${c.storage}」，实际 ${row.metaText}`);
+    const tagState = row.tags.filter((t) => BATCH_TAGS.indexOf(t) >= 0);
+    assert.deepStrictEqual(tagState, c.tag ? [c.tag] : [], `${c.name}：批次态标签不符 ${JSON.stringify(row.tags)}`);
+    // 锁死：同一状态不得在第二行与 tags 各出现一次
+    for (const t of tagState) {
+      assert.ok(row.metaText.indexOf(t) < 0, `${c.name}：第二行与标签重复「${t}」→ ${row.metaText}`);
+    }
+  }
+});
+
+test('C-S3I 单笔行（无 batchId）第二行用派生态：撤回期间仍显示「撤回待确认」', () => {
+  const members = [
+    { openid: 'A', nickName: '小A' },
+    { openid: 'B', nickName: '小B' }
+  ];
+  const single = (status) => [
+    { _id: 'r1', type: 'pay', fromOpenid: 'A', toOpenid: 'B', amount: 20, status, batchId: null, createdAt: T12, seq: 1 }
+  ];
+
+  function decorateWith(records, revoke) {
+    const st = store.get();
+    Object.assign(st, {
+      room: { status: 'playing', pending: { revoke: revoke || null }, activeBatchId: null },
+      me: { openid: 'A' },
+      members,
+      records,
+      batches: [],
+      latestUnit: null,
+      permissions: {},
+      pendingCharge: null
+    });
+    store.decorate();
+    return st;
+  }
+
+  // 单笔 + 撤回待确认：tags 不承载派生态，第二行必须自己显示撤回待确认（F-1 回归锁）
+  const pendingRow = decorateWith(single('effective'), pendingRevoke()).records[0];
+  assert.ok(pendingRow, '单笔记录不应被隐藏');
+  assert.ok(
+    pendingRow.metaText.indexOf('撤回待确认') >= 0,
+    `单笔撤回期间第二行应为「撤回待确认」，实际 ${pendingRow.metaText}`
+  );
+  assert.ok(pendingRow.metaText.indexOf('已生效') < 0, `单笔撤回期间不得再显示存储态，实际 ${pendingRow.metaText}`);
+  assert.deepStrictEqual(pendingRow.tags, [], `单笔行不得出现批次标签，实际 ${JSON.stringify(pendingRow.tags)}`);
+  // 语义字段不因第二行修复而改变
+  assert.strictEqual(pendingRow.statusText, '撤回待确认');
+  assert.strictEqual(pendingRow.tone, 'warn');
+  assert.strictEqual(pendingRow.strike, false);
+  assert.strictEqual(pendingRow.revokeMineText, '我 +20');
+
+  // 单笔常态：回到存储态
+  const normalRow = decorateWith(single('effective'), null).records[0];
+  assert.ok(normalRow.metaText.indexOf('已生效') >= 0, `单笔常态第二行应为「已生效」，实际 ${normalRow.metaText}`);
+  assert.ok(normalRow.metaText.indexOf('撤回待确认') < 0, `单笔常态不得出现撤回待确认，实际 ${normalRow.metaText}`);
+  assert.deepStrictEqual(normalRow.tags, []);
+  assert.strictEqual(normalRow.statusText, '已生效');
+});
+
+test('C-S3J 批内行对照：撤回期间批次态只走 tags，第二行仍为存储态且不重复', () => {
+  const members = [
+    { openid: 'A', nickName: '小A' },
+    { openid: 'B', nickName: '小B' }
+  ];
+  const st = store.get();
+  Object.assign(st, {
+    room: { status: 'playing', pending: { revoke: pendingRevoke() }, activeBatchId: null },
+    me: { openid: 'A' },
+    members,
+    records: [
+      { _id: 'r1', type: 'unspecified', direction: 'credit', creatorOpenid: 'A', amount: 20, status: 'effective', batchId: 'b1', createdAt: T12, seq: 1 }
+    ],
+    batches: [{ _id: 'b1', status: 'balanced', creditTotal: 20, debitTotal: 20, diff: 0, createdAt: T12, closedAt: T12 }],
+    latestUnit: null,
+    permissions: {},
+    pendingCharge: null
+  });
+  store.decorate();
+  const row = st.records[0];
+  assert.ok(row, '批内记录不应被隐藏');
+  assert.deepStrictEqual(
+    row.tags.filter((t) => ['账平', '待对账', '撤回待确认'].indexOf(t) >= 0),
+    ['撤回待确认'],
+    `批内撤回期间批次态应只走 tags，实际 ${JSON.stringify(row.tags)}`
+  );
+  assert.ok(row.tags.indexOf('对账') >= 0, '批内行需保留「对账」标签');
+  assert.ok(row.metaText.indexOf('已生效') >= 0, `批内行第二行应为存储态「已生效」，实际 ${row.metaText}`);
+  // 不重复：批次态文案不得同时出现在第二行
+  assert.ok(row.metaText.indexOf('撤回待确认') < 0, `第二行与标签重复「撤回待确认」→ ${row.metaText}`);
+  assert.ok(row.metaText.indexOf('账平') < 0, `第二行与标签重复「账平」→ ${row.metaText}`);
+  assert.strictEqual(row.statusText, '撤回待确认');
 });
