@@ -209,18 +209,16 @@ function decorate() {
       r.status === 'pending_confirm' &&
       r.creatorOpenid === meOpenid &&
       r.toOpenid === meOpenid;
-    let details = [];
-    if (r.type === 'unspecified' && r.batchId && r.status === 'effective') {
-      const batch = batchById[r.batchId];
-      const matchings = (batch && batch.matchings) || [];
-      details = matchings
-        .filter((m) => (r.direction === 'credit' ? m.toOpenid === r.creatorOpenid : m.fromOpenid === r.creatorOpenid))
-        .map((m) => {
-          const other = r.direction === 'credit' ? m.fromOpenid : m.toOpenid;
-          return `${nameOf(other)} ${m.amount} 分`;
-        });
-    }
-    item.details = details;
+    // 结构化展开明细（申报/来源/去向 · 指定/双方视角 · 尾注），WXML 直接遍历
+    // 尾注时刻由 core 统一归一为 HH:mm（F2）：rowTimeText 跨日带 MM-DD，只影响 metaText，不影响尾注
+    // 兼容字段 details = 同一份明细拍平成字符串数组（旧调用方只会看到一行一个人 → 一行一段）
+    item.detailLines = label.recordDetailLines(r, {
+      batch: r.batchId ? batchById[r.batchId] || null : null,
+      meOpenid,
+      nameOf,
+      timeText: rowTimeText
+    });
+    item.details = item.detailLines.map((line) => (line.label ? `${line.label} ${line.text}` : line.text));
     item.batchLabel = r.batchId ? '对账' : '';
     return item;
   });

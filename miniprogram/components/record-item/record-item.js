@@ -22,7 +22,12 @@ Component({
     /** 收起态右侧只有展开箭头；无可展开内容时不切换状态（避免空白展开区） */
     expandable() {
       const record = this.data.record || {};
-      return (!!record.details && record.details.length > 0) || !!this.data.showRevoke || !!this.data.showRespond || !!this.data.showCancel;
+      return (
+        (!!record.detailLines && record.detailLines.length > 0) ||
+        !!this.data.showRevoke ||
+        !!this.data.showRespond ||
+        !!this.data.showCancel
+      );
     },
     onTap() {
       if (this.expandable()) this.setData({ expanded: !this.data.expanded });

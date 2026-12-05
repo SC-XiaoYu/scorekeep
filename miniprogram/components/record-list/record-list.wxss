@@ -101,9 +101,30 @@
   font-weight: 600;
 }
 
-/* 批次体：展开后才渲染，批内首行不再叠分隔线 */
+/* 批次体「大胶囊」（F6）：展开后整体框选 —— 浅底 + 大圆角容器，让人一眼看出「这是那次对账的明细」，
+   与单笔记录的展开区（白底卡片内的一段浅底明细）在视觉上区分开。
+   内层必须反转：大胶囊是浅底（--bg），行级明细区翻成 --card，明细里的 label 胶囊再翻回 --bg，
+   否则行级展开区会融进大胶囊里看不见。全部走令牌，无写死色值。 */
 .batch-body {
-  padding-bottom: 4rpx;
+  margin: 0 14rpx 12rpx;
+  padding: 10rpx 18rpx 4rpx;
+  border: 1rpx solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+/* 内层反转（大胶囊内的行级展开区 + label 胶囊） */
+.batch-body .rec-details {
+  background: var(--card);
+}
+
+.batch-body .rd-label {
+  background: var(--bg);
+}
+
+/* 深色主题：胶囊底（--bg）与卡片底（--card）都偏暗，用 --line 描边把大胶囊从卡片里区分出来 */
+.theme-dark .batch-body {
+  border-color: var(--line);
 }
 
 /* 批次操作区：「撤回本批」只在最近一次计分单位里出现（展开后可见） */

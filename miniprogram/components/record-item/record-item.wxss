@@ -98,6 +98,41 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 明细行 label 胶囊（申报/来源/去向/指定）：浅底 + 次阶灰字，与行内 .rec-tag 同形，
+   底层用令牌（--card 在深浅主题都有值），深色主题下不写死颜色 */
+.rd-label {
+  display: inline-block;
+  margin-right: 8rpx;
+  padding: 1rpx 8rpx;
+  border-radius: 8rpx;
+  font-size: 19rpx;
+  font-weight: 500;
+  line-height: 1.5;
+  vertical-align: 1rpx;
+  white-space: nowrap;
+  background: var(--card);
+  color: var(--ink-2);
+}
+
+/* 尾注（tone=note）：tiny 灰字，不套胶囊 */
+.rd-line.rd-note {
+  font-size: 19rpx;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+/* 批次内「大胶囊」（F6）：大胶囊底是 --bg，行级明细区反转为 --card、label 胶囊翻回 --bg。
+   父组件（record-list）的 .batch-body .rec-details 选择器无法穿透组件边界（addGlobalClass 只放开
+   页面/全局样式，见 properties.first 注释），故在组件内按根类 .rec-in-batch 再落一份同值规则：
+   两处任一命中视觉都正确，不会互相打架。 */
+.rec-in-batch .rec-details {
+  background: var(--card);
+}
+
+.rec-in-batch .rd-label {
+  background: var(--bg);
+}
+
 /* 单笔操作区：仅展开后出现（撤回 / 处理 / 取消） */
 .rec-foot {
   display: flex;

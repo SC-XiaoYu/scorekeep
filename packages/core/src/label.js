@@ -108,6 +108,91 @@ function recordMainText(record, meOpenid, nameOf) {
   }
 }
 
+/**
+ * 明细尾注时刻统一为 HH:mm（F2，用户裁决「统一尾注」）：
+ * 调用方可能传入「HH:mm」，也可能传入时间工具的「MM-DD HH:mm」（跨日补日期），
+ * 这里只保留时刻部分，保证尾注恒为「HH:mm · 状态」；行标题第二行 metaText 不走这里（保持 format.timeText 现状）。
+ * @param {string} value
+ * @returns {string}
+ */
+function noteTimeText(value) {
+  return String(value == null ? '' : value)
+    .trim()
+    .replace(/^(?:\d{4}-)?\d{2}-\d{2}\s+/, '');
+}
+
+/**
+ * 记录行展开明细（结构化，WXML 直接遍历；金额只用「分」，无 ¥/$/元）
+ * 两类形态：
+ *  - 不指定收付（批内）：申报 → 来源/去向（同批 matchings 汇总成一行，「· 」连接）→ 尾注；
+ *  - 指定支付/收取（无论是否在批次内）：指定（付款人 → 收款人）→ 双方申报一致 → 尾注。
+ * 元素结构 {label, text, tone?}：有 label 行渲染「胶囊 label + 灰字 text」，
+ * tone === 'note' 的行渲染 tiny 灰字（不套胶囊）；尾注恒为「HH:mm · 状态」——
+ * 时刻只取 HH:mm（跨日也不拼 MM-DD，用户裁决「统一尾注」，避免与同卡第二行格式漂移），
+ * 生效记录取「已生效」，失效记录取存储态文案（如「已撤回」），避免与标题行自相矛盾。
+ * 「双方申报一致」只在该笔已生效时输出：指定收取（charge）由收款方发起、付款人确认后才生效，
+ * 待确认/已拒绝/已取消/已撤回时输出对应的过程文案（评审 F1）。
+ * @param {object} record
+ * @param {{batch?:object, meOpenid?:string, nameOf?:Function, timeText?:string}} [opts]
+ *   batch 为记录所属批次（取 matchings 汇总来源/去向）；nameOf(openid) → 昵称；
+ *   timeText 可为「HH:mm」或时间工具的「MM-DD HH:mm」（尾注内部统一归一为 HH:mm）
+ * @returns {Array<{label?:string, text:string, tone?:string}>}
+ */
+function recordDetailLines(record, opts) {
+  const o = opts || {};
+  const r = record || {};
+  const meOpenid = String(o.meOpenid || '');
+  const nameOf = typeof o.nameOf === 'function' ? o.nameOf : () => '';
+  const name = (openid) => (!openid ? '' : openid === meOpenid ? '我' : nameOf(openid) || '');
+  const amount = Number(r.amount) || 0;
+  const timeText = noteTimeText(o.timeText);
+  const statusText = recordStatusMeta(r.status, false).text;
+  const note = { text: timeText ? `${timeText} · ${statusText}` : statusText, tone: 'note' };
+  const lines = [];
+
+  if (r.type === RECORD_TYPE.UNSPECIFIED) {
+    // 批内「不指定收付」：必须挂在批次上才有申报 → 来源/去向 的展开语义
+    if (!r.batchId) return [];
+    const credit = r.direction === DIRECTION.CREDIT;
+    const matchings = Array.isArray((o.batch || {}).matchings) ? o.batch.matchings : [];
+    const related = matchings.filter(
+      (m) => m && (credit ? m.toOpenid === r.creatorOpenid : m.fromOpenid === r.creatorOpenid)
+    );
+    const summary = related.map((m) => `${name(credit ? m.fromOpenid : m.toOpenid)} ${Number(m.amount) || 0} 分`);
+    lines.push({ label: '申报', text: `${name(r.creatorOpenid)} ${credit ? '应收' : '应付'} ${amount} 分` });
+    // 汇总成一行（人数多也不换行，由 WXML 自然折行）；批次数据缺失/未配平时不出这一行
+    if (summary.length) lines.push({ label: credit ? '来源' : '去向', text: summary.join(' · ') });
+    lines.push(note);
+    return lines;
+  }
+
+  if (r.type === RECORD_TYPE.PAY || r.type === RECORD_TYPE.CHARGE) {
+    const payer = name(r.fromOpenid);
+    const payee = name(r.toOpenid);
+    lines.push({ label: '指定', text: `${payer} → ${payee} ${amount} 分` });
+    // F1：「双方申报一致」只在该笔已生效时成立。指定支付是付款方直接记账、写入即生效，
+    // 保持原口径；指定收取由收款方发起、付款人确认后才生效，未生效时按存储态给过程文案，
+    // 否则会与同卡第二行 / 尾注的「待确认 / 已拒绝 / 已取消」自相矛盾。
+    if (r.type === RECORD_TYPE.PAY || r.status === RECORD_STATUS.EFFECTIVE) {
+      lines.push({ text: `双方申报一致：${payer} 付 ${amount} 分 · ${payee} 收 ${amount} 分`, tone: 'note' });
+    } else if (r.status === RECORD_STATUS.PENDING_CONFIRM) {
+      // 付款人就是我 → 第二人称；取不到付款人 → 回落「付款人」，绝不出现「待  确认」
+      const confirmText = !payer
+        ? '收款方已发起，待付款人确认'
+        : payer === '我'
+          ? '收款方已发起，待你确认'
+          : `收款方已发起，待 ${payer} 确认`;
+      lines.push({ text: confirmText, tone: 'note' });
+    } else {
+      lines.push({ text: `该笔未生效（${statusText}）`, tone: 'note' });
+    }
+    lines.push(note);
+    return lines;
+  }
+
+  return lines;
+}
+
 /** 批次组头文案（R1 起仅保留为 statusTitle 兼容字段，组头标题改由 batchPersonMeta 给出） */
 function batchHeaderText(batch) {
   if (!batch) return '';
@@ -510,6 +595,7 @@ module.exports = {
   RECORD_STATUS_META,
   recordRowStatus,
   recordMainText,
+  recordDetailLines,
   batchHeaderText,
   batchNetByOpenid,
   batchPersonMeta,

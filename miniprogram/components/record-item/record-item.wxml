@@ -1,4 +1,4 @@
-<view class="record {{first ? 'record-first' : ''}}">
+<view class="record {{first ? 'record-first' : ''}} {{record.batchId ? 'rec-in-batch' : ''}}">
   <view class="rec-main" bindtap="onTap">
     <view class="rec-text">
       <view class="rec-title">
@@ -12,11 +12,14 @@
         <text wx:if="{{record.revokeMineText}}"> · {{record.revokeMineText}}</text>
       </view>
     </view>
-    <text wx:if="{{(record.details && record.details.length) || showRevoke || showRespond || showCancel}}" class="rec-arrow">{{expanded ? '▾' : '▸'}}</text>
+    <text wx:if="{{(record.detailLines && record.detailLines.length) || showRevoke || showRespond || showCancel}}" class="rec-arrow">{{expanded ? '▾' : '▸'}}</text>
   </view>
-  <!-- 展开区：来源去向明细 + 撤回 / 处理 / 取消（收起态右侧只有展开箭头） -->
-  <view wx:if="{{expanded && ((record.details && record.details.length) || showRevoke || showRespond || showCancel)}}" class="rec-details">
-    <text wx:for="{{record.details}}" wx:key="*this" class="rd-line">{{item}}</text>
+  <!-- 展开区：结构化明细（label 胶囊 + 灰字 / tone=note tiny 灰字）+ 撤回 / 处理 / 取消（收起态右侧只有展开箭头） -->
+  <view wx:if="{{expanded && ((record.detailLines && record.detailLines.length) || showRevoke || showRespond || showCancel)}}" class="rec-details">
+    <view wx:for="{{record.detailLines}}" wx:key="text" class="rd-line {{item.tone === 'note' ? 'rd-note' : ''}}">
+      <text wx:if="{{item.tone !== 'note' && item.label}}" class="rd-label">{{item.label}}</text>
+      <text class="rd-text">{{item.text}}</text>
+    </view>
     <view wx:if="{{showRevoke || showRespond || showCancel}}" class="rec-foot">
       <view wx:if="{{showRevoke}}" class="ract" catchtap="onRevoke">撤回</view>
       <view wx:if="{{showRespond}}" class="ract ract-primary" catchtap="onRespond">处理</view>
