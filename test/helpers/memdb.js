@@ -1,6 +1,11 @@
 /* 内存数据库：模拟微信云开发 DB 的最小接口，用于云函数集成测试（无需真实环境）
  * 支持：collection/doc(get/set/update/remove)/add、where(get/count/update/remove)、
  *       orderBy/limit/skip、runTransaction（快照隔离）、command(inc/gt/gte/lt/lte/in/neq/and/or)
+ *
+ * ⚠ 事务内**不支持** where（刻意与云端对齐）：微信云开发 runTransaction 只支持 doc 单记录操作，
+ *   不支持 where 批量查询（官方限制）。若工装也实现 where，测试会在内存里通过而生产不可用（假绿），
+ *   因此事务对象上的 collection(name).where(...) 直接抛 ERR_TX_WHERE_UNSUPPORTED。
+ *   事务内请只用 doc(id).get/set/update/remove；需要按条件查询时放到事务外做。
  */
 'use strict';
 
@@ -106,12 +111,22 @@ function duplicate(id) {
   return e;
 }
 
+// 事务内 where：云端不支持，工装刻意不实现（防「测试假绿」）
+function txWhereUnsupported() {
+  const e = new Error(
+    '微信云开发事务不支持 where 批量查询（仅支持 doc 单记录操作），内存工装刻意不实现，防止测试假绿；请改用事务外查询或事务内 doc 操作'
+  );
+  e.code = 'ERR_TX_WHERE_UNSUPPORTED';
+  return e;
+}
+
 class MemDB {
   constructor(options) {
     this.options = options || {};
     this.store = Object.create(null);
     this.command = command;
     this._failNext = null;
+    this._inTx = false; // 事务对象标记：仅事务内禁止 where（与云端限制对齐）
   }
 
   collection(name) {
@@ -131,6 +146,7 @@ class MemDB {
     }
     const snapshot = clone(this.store);
     const tx = new MemDB(this.options);
+    tx._inTx = true;
     tx.store = snapshot;
     try {
       const result = await fn(tx);
@@ -163,6 +179,8 @@ class Collection {
     return { _id: id };
   }
   where(condition) {
+    // 微信云开发事务内不支持 where；工装同样不支持，避免测试假绿
+    if (this.db && this.db._inTx) throw txWhereUnsupported();
     return new Query(this.db, this.name, condition);
   }
   orderBy(field, dir) {

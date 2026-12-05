@@ -5,7 +5,7 @@ const C = require('../core/constants');
 const money = require('../core/money');
 const { err } = require('../lib/errors');
 const { getDoc, memberId } = require('../lib/db');
-const { signShareToken, verifyShareToken, buildShareReport } = require('../lib/snapshot');
+const { signShareToken, verifyShareToken, buildShareReport, loadSnapshotDetail } = require('../lib/snapshot');
 const { SETTLE_MODE } = C;
 
 async function findSnapshot(db, roomId, settlementId) {
@@ -26,6 +26,17 @@ async function isParticipant(db, roomId, openid, snapshot) {
   if (snapshot && (snapshot.participants || []).some((p) => p.openid === openid)) return true;
   const m = await getDoc(db, 'room_members', memberId(roomId, openid));
   return !!m;
+}
+
+/** 过期/明细不可用时的摘要（与过期降级同一形态） */
+function snapshotSummary(snapshot, openid) {
+  const mine = (snapshot.participants || []).find((p) => p.openid === openid);
+  return {
+    roomCode: snapshot.roomCode,
+    settledAt: snapshot.settledAt,
+    playerCount: (snapshot.participants || []).length,
+    myNetScore: mine ? mine.netScore : 0
+  };
 }
 
 async function historyDetail(ctx, payload) {
@@ -55,19 +66,22 @@ async function historyDetail(ctx, payload) {
 
   const now = ctx.now();
   if (now >= snapshot.expireAt) {
-    const mine = (snapshot.participants || []).find((p) => p.openid === ctx.openid);
-    return {
-      data: {
-        available: false,
-        summary: {
-          roomCode: snapshot.roomCode,
-          settledAt: snapshot.settledAt,
-          playerCount: (snapshot.participants || []).length,
-          myNetScore: mine ? mine.netScore : 0
-        }
-      },
-      rev: null
-    };
+    return { data: { available: false, summary: snapshotSummary(snapshot, ctx.openid) }, rev: null };
+  }
+
+  // 逐笔明细：v2 从 history_chunks 分块拼回，v1 走内联数组（CR-12）
+  const detail = await loadSnapshotDetail(db, snapshot);
+  if (!detail.ok) {
+    // 块缺失/条数不符：降级为摘要（与过期同形态），绝不抛 500
+    const e = detail.error;
+    console.error(
+      '[history.detail] snapshot detail unavailable',
+      roomId,
+      snapshot.settlementId,
+      (e && e.code) || '',
+      (e && (e.detail ? JSON.stringify(e.detail) : e.message)) || ''
+    );
+    return { data: { available: false, summary: snapshotSummary(snapshot, ctx.openid) }, rev: null };
   }
 
   return {
@@ -82,8 +96,8 @@ async function historyDetail(ctx, payload) {
         participants: snapshot.participants,
         mvpOpenids: snapshot.mvpOpenids,
         totals: snapshot.totals,
-        records: snapshot.records,
-        batches: snapshot.batches
+        records: detail.records,
+        batches: detail.batches
       },
       shareTokens: {
         named: signShareToken(snapshot.settlementId, false),

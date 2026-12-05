@@ -17,7 +17,7 @@ const ENV_MAP = {
 
 `app.js` 会按 `envVersion` 自动选择；`ENV_ID` 留空时使用默认环境。
 
-## 2. 集合（14 个）
+## 2. 集合（15 个）
 
 | 集合 | 说明 |
 | --- | --- |
@@ -32,6 +32,7 @@ const ENV_MAP = {
 | `settlements` | 结算请求与结果快照 |
 | `dissolves` | 解散投票 |
 | `history_snapshots` | 结算逐笔快照（7 天） |
+| `history_chunks` | 结算快照分块：`roomId`/`settlementId`/`chunkIndex`/`kind`/`items`/`itemCount`/`expireAt`/`createdAt`（记录 200 条/块、批次 20 条/块，7 天） |
 | `daily_summaries` | 每日汇总（长期） |
 | `op_logs` | 幂等 + 限流 + 审计（7 天） |
 | `jobs` | 定时任务瞬时锁 |
@@ -46,6 +47,8 @@ const ENV_MAP = {
 | `rooms` | `isDeleted` + `status` + `expiresAt` | 否 |
 | `rooms` | `isDeleted` + `status` + `forceDeleteAt` | 否 |
 | `rooms` | `isDeleted` + `status` + `activeCount` | 否 |
+| `rooms` | `isDeleted` + `renewState` + `hardExpiresAt` | 否 |
+| `rooms` | `isDeleted` + `deletedAt` | 否 |
 | `room_members` | `roomId` + `openid` | **是** |
 | `room_members` | `roomId` + `state` | 否 |
 | `room_members` | `openid` + `state` | 否 |
@@ -66,14 +69,21 @@ const ENV_MAP = {
 | `dissolves` | `roomId` + `status` | 否 |
 | `dissolves` | `status` + `deadlineAt` | 否 |
 | `history_snapshots` | `roomId` | 否 |
+| `history_snapshots` | `roomId` + `settledAt`（降序） | 否 |
 | `history_snapshots` | `expireAt` | 否 |
+| `history_chunks` | `settlementId` + `kind` + `chunkIndex` | 否 |
+| `history_chunks` | `expireAt` | 否 |
 | `daily_summaries` | `openid` + `date` + `roomId` | **是** |
 | `daily_summaries` | `openid` + `settledAt`（降序） | 否 |
+| `daily_summaries` | `openid` + `roomId` | 否 |
 | `op_logs` | `openid` + `createdAt` | 否 |
+| `op_logs` | `openid` + `action` + `createdAt` | 否 |
 | `op_logs` | `createdAt` | 否 |
 | `jobs` | `expireAt` | 否 |
 
 > 若已按旧版 `openid + date` 建过唯一索引，请删除并重建为 `openid + date + roomId`，否则同一天第二个房间结算会写入失败（审查报告 P0-5）。
+>
+> 变更步骤、验证与回滚见 [docs/小牌本-索引变更记录.md](docs/小牌本-索引变更记录.md)。
 
 ## 4. 安全规则
 
@@ -123,7 +133,7 @@ const ENV_MAP = {
 
 ## 7. 初始化验证
 
-- [ ] 14 个集合已创建
+- [ ] 15 个集合已创建
 - [ ] 索引全部创建（尤其 `records.roomId+seq`、`daily_summaries.openid+date+roomId`）
 - [ ] 4 个 watch 集合「成员可读、禁止写」，其余全禁
 - [ ] 两个云函数部署成功，`SHARE_SECRET` 已配置

@@ -17,6 +17,13 @@ const { assertNoPendingRecords } = require('./invariants');
 
 const { ROOM_STATUS, RECORD_STATUS, SETTLE_MODE } = C;
 
+// 历史快照分块落库（CR-12）：摘要文档只存元数据，逐笔明细进 history_chunks，
+// 避免 5000 笔记录撑爆单文档 1MB 上限导致结算卡在 snapshotting（J-15 反复失败）。
+const SNAPSHOT_SCHEMA_VERSION = 2;
+const SNAPSHOT_RECORD_CHUNK = 200;
+const SNAPSHOT_BATCH_CHUNK = 20;
+const SNAPSHOT_CHUNK_COLLECTION = 'history_chunks';
+
 function buildPlayers(members, mode, unitPriceCents) {
   return (members || [])
     .map((m) => ({
@@ -82,6 +89,123 @@ function compactBatches(batches) {
   }));
 }
 
+/** 分块 _id：settlementId + 种类缩写 + 3 位序号（幂等键 = settlementId + chunkIndex） */
+function chunkDocId(settlementId, kind, index) {
+  const tag = kind === 'records' ? 'r' : 'b';
+  return `${settlementId}_${tag}${String(index).padStart(3, '0')}`;
+}
+
+function splitChunks(list, size) {
+  const out = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
+
+/**
+ * 写快照分块（集合 history_chunks）：
+ * 同一 settlementId 重跑时 set 覆盖旧块（幂等），并清理上一次遗留的高序号块。
+ * @returns {{records:number,batches:number}} 各自块数
+ */
+async function writeSnapshotChunks(db, opts) {
+  const { settlementId, roomId, records, batches, expireAt } = opts || {};
+  if (!settlementId) throw err('ERR_INVALID_PARAM', { reason: 'settlementId' });
+  const counts = { records: 0, batches: 0 };
+  const createdAt = clockNow();
+  const groups = [
+    { kind: 'records', list: records || [], size: SNAPSHOT_RECORD_CHUNK },
+    { kind: 'batches', list: batches || [], size: SNAPSHOT_BATCH_CHUNK }
+  ];
+  for (const g of groups) {
+    const chunks = splitChunks(g.list, g.size);
+    for (let i = 0; i < chunks.length; i++) {
+      await db
+        .collection(SNAPSHOT_CHUNK_COLLECTION)
+        .doc(chunkDocId(settlementId, g.kind, i))
+        .set({
+          data: withoutId({
+            roomId,
+            settlementId,
+            chunkIndex: i,
+            kind: g.kind,
+            items: chunks[i],
+            itemCount: chunks[i].length,
+            expireAt,
+            createdAt
+          })
+        });
+    }
+    counts[g.kind] = chunks.length;
+    // 高序号残留：上次明细更多、本次变少时不能留脏块。
+    // 必须带 kind 过滤：records/batches 块数不同，只按 chunkIndex 过滤会误删另一类块。
+    const stale = await db
+      .collection(SNAPSHOT_CHUNK_COLLECTION)
+      .where({ settlementId, kind: g.kind, chunkIndex: db.command.gte(chunks.length) })
+      .limit(100)
+      .get();
+    for (const d of (stale && stale.data) || []) {
+      try {
+        await db.collection(SNAPSHOT_CHUNK_COLLECTION).doc(d._id).remove();
+      } catch (e) {
+        // 单条失败留给下次任务幂等重试
+      }
+    }
+  }
+  return counts;
+}
+
+/** 读一类分块并按 chunkIndex 拼回数组；块缺失/条数不符时抛错（由调用方降级） */
+async function readSnapshotChunks(db, snapshot, kind) {
+  const settlementId = snapshot.settlementId || snapshot._id;
+  const declared = snapshot.chunkCount && typeof snapshot.chunkCount === 'object' ? snapshot.chunkCount[kind] : undefined;
+  const declaredCount = typeof declared === 'number' ? declared : -1;
+  const expected = kind === 'records' ? snapshot.recordsCount : snapshot.batchCount;
+  const expectedCount = typeof expected === 'number' ? expected : -1;
+
+  const rows = await fetchAll(
+    () => db.collection(SNAPSHOT_CHUNK_COLLECTION).where({ settlementId, kind }).orderBy('chunkIndex', 'asc'),
+    { pageSize: 100, maxPages: 2 }
+  );
+  if (declaredCount >= 0 && rows.length !== declaredCount) {
+    throw err('ERR_STATE_DRIFT', { reason: 'snapshot_chunk_count', kind, got: rows.length, want: declaredCount });
+  }
+  const items = [];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (row.chunkIndex !== i) {
+      throw err('ERR_STATE_DRIFT', { reason: 'snapshot_chunk_gap', kind, index: i, got: row.chunkIndex });
+    }
+    if (!Array.isArray(row.items)) {
+      throw err('ERR_STATE_DRIFT', { reason: 'snapshot_chunk_items', kind, index: i });
+    }
+    for (const it of row.items) items.push(it);
+  }
+  if (expectedCount >= 0 && items.length !== expectedCount) {
+    throw err('ERR_STATE_DRIFT', { reason: 'snapshot_chunk_items_count', kind, got: items.length, want: expectedCount });
+  }
+  return items;
+}
+
+/**
+ * 读端：把快照拼成 { records, batches }
+ * - v2（分块）：从 history_chunks 读取，校验块数与条数；异常时 ok=false 由调用方降级，绝不抛 500
+ * - v1（旧格式）：摘要文档内联数组，原路径可读
+ */
+async function loadSnapshotDetail(db, snapshot) {
+  const cc = snapshot.chunkCount && typeof snapshot.chunkCount === 'object' ? snapshot.chunkCount : null;
+  const hasChunks = !!cc && ((Number(cc.records) || 0) > 0 || (Number(cc.batches) || 0) > 0);
+  const chunked = Number(snapshot.schemaVersion) >= SNAPSHOT_SCHEMA_VERSION || (!Array.isArray(snapshot.records) && hasChunks);
+  if (!chunked) {
+    return { ok: true, records: snapshot.records || [], batches: snapshot.batches || [] };
+  }
+  try {
+    const records = await readSnapshotChunks(db, snapshot, 'records');
+    const batches = await readSnapshotChunks(db, snapshot, 'batches');
+    return { ok: true, records, batches };
+  } catch (e) {
+    return { ok: false, records: [], batches: [], error: e };
+  }
+}
+
 /**
  * 结算三段式落库；幂等（同一 settlementId 可重放）
  * @returns {object|null} result
@@ -133,11 +257,33 @@ async function completeSettlement(db, roomId, settlementId) {
   const result = buildResult(players, mode, price);
   const settledAt = clockNow();
   const date = shanghaiDate(settledAt);
+  const roomCode = settlement.roomCode || (await getDoc(db, 'rooms', roomId)).code;
+  const expireAt = settledAt + C.HISTORY_TTL_MS;
 
-  const snapshot = {
-    _id: settlementId,
+  const compactedRecords = compactRecords(records);
+  const compactedBatches = compactBatches(batches);
+
+  // ②-a 先写全部分块，再写摘要：摘要是读端提交点，避免读到「有摘要无块」
+  const chunkCount = await writeSnapshotChunks(db, {
+    settlementId,
     roomId,
-    roomCode: settlement.roomCode || (await getDoc(db, 'rooms', roomId)).code,
+    records: compactedRecords,
+    batches: compactedBatches,
+    expireAt
+  }).catch((e) => {
+    // 分块写失败必须抛出：此刻摘要未写，结算停在 snapshotting 由 J-15 重跑（幂等）
+    console.error('[snapshot] history_chunks write failed', settlementId, (e && (e.errMsg || e.message)) || e);
+    throw err('ERR_INTERNAL', {
+      reason: 'snapshot_chunks_write',
+      settlementId,
+      cause: (e && (e.errMsg || e.message)) || String(e)
+    });
+  });
+
+  // ②-b 摘要（不含明细数组，仅元数据 + 计数）
+  const snapshot = {
+    roomId,
+    roomCode,
     settlementId,
     settledAt,
     settleMode: mode,
@@ -149,9 +295,11 @@ async function completeSettlement(db, roomId, settlementId) {
       debitCents: result.totals.debitCents,
       scoreSum: result.totalScore
     },
-    records: compactRecords(records),
-    batches: compactBatches(batches),
-    expireAt: settledAt + C.HISTORY_TTL_MS,
+    schemaVersion: SNAPSHOT_SCHEMA_VERSION,
+    recordsCount: compactedRecords.length,
+    batchCount: compactedBatches.length,
+    chunkCount,
+    expireAt,
     createdAt: clockNow()
   };
   await db.collection('history_snapshots').doc(settlementId).set({ data: withoutId(snapshot) });
@@ -297,11 +445,18 @@ function buildShareReport(snapshot, anonymous) {
 }
 
 module.exports = {
+  SNAPSHOT_SCHEMA_VERSION,
+  SNAPSHOT_RECORD_CHUNK,
+  SNAPSHOT_BATCH_CHUNK,
+  SNAPSHOT_CHUNK_COLLECTION,
   buildPlayers,
   mvpOf,
   buildResult,
   compactRecords,
   compactBatches,
+  chunkDocId,
+  writeSnapshotChunks,
+  loadSnapshotDetail,
   completeSettlement,
   signShareToken,
   verifyShareToken,

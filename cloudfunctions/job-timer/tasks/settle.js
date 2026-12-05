@@ -9,7 +9,7 @@ const { sumScores } = require('../core/score');
 async function run(ctx) {
   const db = ctx.db;
   const now = ctx.now();
-  const out = { J5: 0, J11: 0, J12: 0, J14: 0, J15: 0, J19: 0 };
+  const out = { J5: 0, J11: 0, J11c: 0, J12: 0, J14: 0, J15: 0, J19: 0 };
 
   // J-5 结算 24h 超时：房间回 playing，保留 forceDeleteAt 供 72h 强删
   const expired = await db
@@ -72,7 +72,16 @@ async function run(ctx) {
     }
   }
 
-  // J-11 历史快照 7 天清理
+  // J-11 历史快照 7 天清理：先清分块（history_chunks），再清摘要文档
+  const chunks = await db.collection('history_chunks').where({ expireAt: db.command.lt(now) }).limit(100).get();
+  for (const c of (chunks && chunks.data) || []) {
+    try {
+      await db.collection('history_chunks').doc(c._id).remove();
+      out.J11c += 1;
+    } catch (e) {
+      // ignore
+    }
+  }
   const snaps = await db.collection('history_snapshots').where({ expireAt: db.command.lt(now) }).limit(100).get();
   for (const s of (snaps && snaps.data) || []) {
     try {
@@ -115,6 +124,17 @@ async function run(ctx) {
       const sum = sumScores(members);
       if (sum !== 0) {
         console.error('[INVARIANT_BROKEN]', { roomId: room._id, sum, action: 'J-14' });
+        out.J14 += 1;
+      }
+      // activeCount 漂移告警（只告警不修复：不改字段、不写库）
+      const actual = members.filter((m) => m.state === C.MEMBER_STATE.ACTIVE).length;
+      if ((room.activeCount || 0) !== actual) {
+        console.error('[STATE_DRIFT]', {
+          roomId: room._id,
+          field: 'activeCount',
+          activeCount: room.activeCount,
+          actual
+        });
         out.J14 += 1;
       }
       if (room.pending && room.pending.revoke && !room.activeRevokeId) {

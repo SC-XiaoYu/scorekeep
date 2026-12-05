@@ -118,13 +118,11 @@ async function run(ctx) {
     .get();
   for (const room of (empty && empty.data) || []) {
     try {
-      const active = await db
-        .collection('room_members')
-        .where({ roomId: room._id, state: C.MEMBER_STATE.ACTIVE })
-        .limit(1)
-        .get();
-      if (active && active.data && active.data.length) continue;
-      await closeRoom(db, room, C.DISBAND_REASON.ALL_LEFT, now);
+      // 空房校验在 closeRoom 内完成（requireEmpty）：事务外预检 active 成员 + 事务内复核 activeCount，
+      // 避免「事务外检查、另一事务关闭」的并发窗口；扫描后若有 room.join 成功，预检或事务内复核会
+      // 判定非空并跳过（返回 skipped），不会误关。
+      const res = await closeRoom(db, room, C.DISBAND_REASON.ALL_LEFT, now, { requireEmpty: true });
+      if (res && res.skipped) continue;
       out.J18 += 1;
     } catch (e) {
       console.error('[J-18] failed', room._id, e && e.message);
