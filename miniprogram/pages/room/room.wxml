@@ -66,6 +66,7 @@
     <!-- 正常房间：记录 + 房主解散 -->
     <block wx:if="{{room.status !== 'settled'}}">
       <record-list
+        roomId="{{roomId}}"
         groups="{{groups}}"
         onlyMine="{{onlyMine}}"
         total="{{total}}"

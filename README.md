@@ -4,7 +4,7 @@
 
 - 前端：微信小程序原生（WXML / WXSS / JS），自定义导航、浅色 / 深色 / 跟随系统
 - 后端：微信云开发（单网关云函数 `app-api` + 每分钟定时任务 `job-timer` + 云数据库）
-- 依据文档（保留在本地 `docs/`，不随公开仓库发布）：PRD V2.4（业务唯一源）、开发文档 V1.6（实现契约）、UI 设计方案 V6.4（视觉基线）
+- 依据文档（保留在本地 `docs/`，不随公开仓库发布）：PRD V2.5（业务唯一源）、开发文档 V1.6（实现契约）、UI 设计方案 V6.4（视觉基线）
 
 ## 1. 已实现范围
 
@@ -13,7 +13,7 @@
 | 页面 | 12 个路由页：启动 / 用户须知 / 首页 / 房间 / 我的 / 修改资料 / 加入过的房间 / 统计日历 / 当日列表 / 历史详情与只读报表 / 系统设置 / 关于 |
 | 组件 | 13 个：`nav-bar` `sheet` `dialog` `room-card` `player-list` `record-list` `record-item` `batch-panel` `amount-input` `calendar` `empty-state` `poster-canvas` `privacy-popup`（微信隐私授权弹窗外壳，无 props/events，由页面 `selectComponent('#privacy-popup').open(resolve)` 驱动） |
 | 云函数 action | 36 个标准 action：会话 4、房间 10、记账 8、对账 3、撤回 3、结算 3、统计 2、历史 3；另加 1 个可选 `room.qrcode`（小程序码，失败自动回退房号卡） |
-| 定时任务 | J-1~J-19（含 J-9 续期超时、J-11 快照分块清理、J-18 空房兜底、J-19 结算定稿兜底）：批次超时、应用续跑、撤回超时、解散超时/掉线、结算 24h/72h、24h 回收与续期、48h 强删、快照清理、日志清理、tombstone、快照续跑、撤回续跑、任务锁清理、不变量巡检、空房补关闭、结算定稿兜底（`settlements` 已全票却未定稿 → 补跑 `completeSettlement`） |
+| 定时任务 | J-1~J-19（含 J-9 续期超时、J-11 快照分块清理、J-18 空房兜底、J-19 结算定稿兜底）：批次超时、应用续跑、撤回超时、解散超时/掉线、结算 24h/72h、24h 到期发起续期、到期后 1h 宽限强解（`force_expired`）、快照清理、日志清理、tombstone、快照续跑、撤回续跑、任务锁清理、不变量巡检、空房补关闭、结算定稿兜底（`settlements` 已全票却未定稿 → 补跑 `completeSettlement`） |
 | 核心算法 | 整数分金额换算、确定性贪心配平、两阶段应用（批次/撤回）、结算三段式落库、净分守恒断言、最近计分单元判定 |
 | 合规 | 三句声明原句、11 章用户须知、逐句展开、强制同意与版本化、海报固定浅色、全站只写「元」 |
 | 头像快捷记账 | 点其他玩家头像锁定对象直接记账（默认我支出 / 可切我收取、隐藏不指定、金额自动聚焦）；自己的头像进「我的」，已离场/只读态 Toast 拦截 |
@@ -64,7 +64,7 @@ scorekeep/
 npm run sync:core        # 同步 packages/core 与 cloud-lib 到小程序/云函数
 npm run check:core       # 校验双端副本与源一致
 npm run check:syntax     # JS/JSON/WXML/WXSS 语法 + 页面/组件路径检查（零依赖）
-npm test                 # 178 个测试：core 单测 + 云函数集成测试 + 安全/事件回归 + 小程序静态冒烟
+npm test                 # 213 个测试：core 单测 + 云函数集成测试 + 安全/事件回归 + 小程序静态冒烟
 npm run check            # 以上全部
 ```
 
@@ -95,6 +95,7 @@ npm run check            # 以上全部
 - **结算三段式**：加锁 → 写历史快照与每日汇总 → 定稿，任一段失败可重放。
 - **快照分块落库（CR-12）**：`history_snapshots` 只存摘要与计数（`schemaVersion=2`、`recordsCount`/`batchCount`/`chunkCount`），逐笔明细按记录 200 条/块、批次 20 条/块写入 `history_chunks`（`_id = settlementId + r|b + 3 位序号`，幂等键 `settlementId + chunkIndex`）；**先写块、后写摘要**（摘要是读端提交点），J-15 重跑幂等并清理高序号残留块；读端拼回并校验连续性，缺块降级为摘要、不抛 500；v1 旧内联格式仍可读，`history.detail` 响应键不变。
 - **房间状态只存 5 个真状态**：`对账中 / 解散冷却中 / 已解散` 等标签由 `core/label.js` 派生，避免双写冲突。
+- **房间生命周期（24h + 1h 宽限）**：房间默认 24h 有效；每次续期通过都**从续期时刻重新计时 24h**（可反复续期，`expiresAt = 续期时刻 + 24h`、`renewState` 复位 `none`）；到期后进入 **1h 宽限**（`hardExpiresAt = expiresAt + 1h`），宽限结束仍未通过续期 → `closed(force_expired)` 清空实时数据。到期时无人在线**不立即解散**（宽限期内有人上线仍可发起续期）。已离场成员再次进入进行中房间时自动重新加入（客户端 `maybeRejoin`，失败按 `ERR_ROOM_LOCKED` 保持只读 / `ERR_ROOM_NOT_FOUND` 回首页）。
 - **客户端只读**：所有写入走云函数，数据权限收紧到「成员可读 4 个集合、其余禁止」。
 - **空房判定不依赖事务内 where（J-18）**：微信云开发事务只支持单记录操作、**不支持 `where` 批量查询**（官方限制），因此 `closeRoom` 的 `requireEmpty` = 事务外 active 成员预检 + 事务内 `activeCount` 复核；`activeCount` 向下漂移的极端场景由 J-14 `[STATE_DRIFT]` 告警兜底，J-18 不承诺覆盖漂移。
 - **「撤回待确认」是派生展示态**：不写记录状态，只由 `rooms.pending.revoke.targetIds` 命中，避免批量回写。

@@ -10,9 +10,9 @@ const BATCH_TIMER_GRACE_MS = 2000;        // 定时兜底容差
 const REVOKE_TIMEOUT_MS = 600000;         // 撤回 10 分钟 D-02
 const DISSOLVE_VOTE_MS = 300000;          // 解散投票 5 分钟 PRD 4.11.2
 const DISSOLVE_COOLDOWN_MS = 1800000;     // 解散失败冷却 30 分钟
-const ROOM_TTL_MS = 86400000;             // 房间有效期 24h
+const ROOM_TTL_MS = 86400000;             // 房间有效期 24h（每次续期通过后重新计时：续期时刻 + 24h）
 const RENEW_WINDOW_MS = 1800000;          // 续期确认 30 分钟
-const HARD_TTL_EXTRA_MS = 86400000;       // 未续期强制解散缓冲 24h
+const HARD_EXPIRE_GRACE_MS = 3600000;     // 到期后强制解散宽限 1h（hardExpiresAt = expiresAt + 1h）
 const SETTLE_TIMEOUT_MS = 86400000;       // 结算 24h 超时
 const SETTLE_FORCE_DELETE_MS = 259200000; // 结算 72h 强删
 const HISTORY_TTL_MS = 604800000;         // 逐笔快照 7 天
@@ -36,7 +36,7 @@ const RECORD_PAGE_SIZE = 50;
 const RECORD_PAGE_MAX = 100;
 const TX_MAX_OPS = 30;
 const APPLY_CHUNK = 10;
-const NOTICE_VERSION = 1;                 // D-20
+const NOTICE_VERSION = 2;                 // D-20；V2：24h 有效，到期后 1h 无人续期自动解散（正文变更须提版本）
 const SHARE_TOKEN_TTL_MS = HISTORY_TTL_MS;
 
 // ── 房间状态
@@ -88,8 +88,7 @@ const CANCEL_REASON = {
 const DISBAND_REASON = {
   OWNER_UNSETTLED: 'owner_unsettled',
   OWNER_SETTLED: 'owner_settled',
-  AUTO_NO_ONLINE: 'auto_no_online',
-  FORCE_48H: 'force_48h',
+  FORCE_EXPIRED: 'force_expired',         // 到期 + 1h 宽限后强制解散（新规则；替代原 force_48h/auto_no_online）
   SETTLE_TIMEOUT_72H: 'settle_timeout_72h',
   CLEANUP: 'cleanup',
   ALL_LEFT: 'all_left'
@@ -105,7 +104,7 @@ module.exports = {
   DISSOLVE_COOLDOWN_MS,
   ROOM_TTL_MS,
   RENEW_WINDOW_MS,
-  HARD_TTL_EXTRA_MS,
+  HARD_EXPIRE_GRACE_MS,
   SETTLE_TIMEOUT_MS,
   SETTLE_FORCE_DELETE_MS,
   HISTORY_TTL_MS,

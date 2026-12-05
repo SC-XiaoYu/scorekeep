@@ -6,6 +6,7 @@ process.env.SHARE_SECRET = process.env.SHARE_SECRET || 'test-share-secret-012345
 
 const { MemDB } = require('./memdb');
 const cloudTime = require('../../cloudfunctions/app-api/core/time');
+const { NOTICE_VERSION } = require('../../cloudfunctions/app-api/core/constants');
 
 const ACTIONS = Object.assign(
   {},
@@ -45,7 +46,7 @@ function createHarness(opts) {
         openid,
         nickName: o.nickNameOf ? o.nickNameOf(openid) : `用户${openid}`,
         avatarFileID: null,
-        noticeVersion: 1,
+        noticeVersion: NOTICE_VERSION, // 工装默认「已同意当前有效版本」，避免版本提升后语义漂移
         disclaimerAgreedAt: ts,
         createdAt: ts,
         updatedAt: ts,

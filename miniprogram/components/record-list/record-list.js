@@ -21,6 +21,14 @@ Component({
       }
     },
     onlyMine: { type: Boolean, value: false },
+    /** 换房/重进时复位批次展开态，避免上一房间的 openMap 残留（与 init 清快照同口径） */
+    roomId: {
+      type: String,
+      value: '',
+      observer() {
+        this.setData({ openMap: {} });
+      }
+    },
     total: { type: Number, value: 0 },
     hasMore: { type: Boolean, value: false },
     emptyDesc: { type: String, value: '还没有记账记录，点击下方开始记账' }

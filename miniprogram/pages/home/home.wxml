@@ -66,7 +66,7 @@
     </view>
 
     <view class="home-foot">
-      <text class="home-valid">房间默认 24 小时有效，到期可续期一次</text>
+      <text class="home-valid">房间默认 24 小时有效，到期可续期，续期后重新计时</text>
       <text class="home-notice" bindtap="openNotice">《用户须知》</text>
     </view>
   </view>

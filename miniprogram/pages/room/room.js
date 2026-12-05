@@ -127,12 +127,27 @@ Page({
     getApp().globalData.currentRoomId = roomId;
     this.offTheme = theme.onChange((t) => this.setData({ theme: t }));
     this.offStore = store.subscribe((st) => this.applyStore(st));
+    this.resetTransientState();
+    this._timer = setInterval(() => this.tick(), 1000);
+    // 自愈：初始化完成后若本人已离场且房间仍在进行中，自动重新加入（单点覆盖所有入口）
+    store
+      .init(roomId)
+      .then(() => this.maybeRejoin())
+      .then(() => presence.start(roomId, false))
+      .catch(() => {});
+  },
+
+  /** 重进/显式重新加载时复位页面级去重态（避免「上一房间弹过就不再弹」；openMap 由 record-list 按 roomId 复位） */
+  resetTransientState() {
     this._shown = {};
     this._timeoutFired = {};
     this._unbalancedShown = {};
+    this._prevBatch = null;
+    this._resultAt = null;
+    this._fatalHandled = false;
     this._closedHandled = false;
-    store.init(roomId).then(() => presence.start(roomId, false));
-    this._timer = setInterval(() => this.tick(), 1000);
+    this._rejoinTried = false;
+    this._rejoinPending = false;
   },
 
   onUnload() {
@@ -226,7 +241,61 @@ Page({
   },
 
   reload() {
-    store.init(this.data.roomId).then(() => presence.start(this.data.roomId, false));
+    this.resetTransientState();
+    store
+      .init(this.data.roomId)
+      .then(() => this.maybeRejoin())
+      .then(() => presence.start(this.data.roomId, false))
+      .catch(() => {});
+  },
+
+  /**
+   * 房间页自愈：进入时若本人已离场（服务端 me.state==='left'）且房间仍在进行中，
+   * 自动重新加入以恢复记账权限（用户裁决 1：不保持只读）。
+   * - 单点覆盖房卡 / 加入过的房间 / 分享 / 深链等全部入口；
+   * - 每次进入页面最多尝试一次（_rejoinTried）：init→应 join→refresh 之间不再回调本方法，
+   *   即使 refresh 再次触发 applyStore 也不会重入，杜绝 join 循环；
+   * - 仅首次进入（onLoad）与显式重新加载（reload）调用；onShow 的刷新不触发；
+   * - me.state 已是 active / 非 playing / 无 room.code 时直接返回（零副作用）。
+   */
+  async maybeRejoin() {
+    if (this._rejoinTried || this._rejoinPending) return;
+    const st = store.get();
+    const room = st.room;
+    const me = st.me;
+    if (!room || !me || !room.code) return;
+    if (me.state !== 'left' || room.status !== 'playing') return;
+    this._rejoinTried = true;
+    this._rejoinPending = true;
+    let joined = false;
+    try {
+      await api.call('room.join', { code: room.code });
+      joined = true;
+    } catch (e) {
+      this.handleRejoinFailed(e);
+    } finally {
+      this._rejoinPending = false;
+    }
+    // 重新取快照/权限（room.get）；失败不阻断页面，watch/轮询会补一次
+    if (joined) await store.refresh();
+  },
+
+  /** 自愈 join 失败按错误码分支提示，不静默失败 */
+  handleRejoinFailed(e) {
+    const code = e && e.code;
+    if (code === 'ERR_ROOM_LOCKED') {
+      // 结算中 / 解散投票中：房态优先生效（CR-02），保持只读
+      toast.show('房间结算或解散中，暂时无法重新加入，当前为只读');
+    } else if (code === 'ERR_ROOM_NOT_FOUND' || code === 'ERR_ROOM_DISBANDED') {
+      toast.show('房间已解散');
+      this.backHome(600);
+    } else {
+      toast.error(e);
+    }
+  },
+
+  backHome(delay) {
+    setTimeout(() => wx.reLaunch({ url: '/pages/home/home' }), delay || 600);
   },
 
   handleClosed() {
@@ -1230,7 +1299,7 @@ Page({
     this.setData({ renewVisible: false });
     try {
       const out = await api.call('room.renewRespond', { roomId: this.data.roomId, accept });
-      toast.show(out.status === 'passed' ? '房间已续期' : out.status === 'failed' ? '续期未通过，房间将于到期时解散' : '已提交续期确认');
+      toast.show(out.status === 'passed' ? '房间已续期' : out.status === 'failed' ? '续期未通过，房间将在到期后 1 小时内自动解散' : '已提交续期确认');
       await store.refresh();
     } catch (e) {
       toast.error(e);

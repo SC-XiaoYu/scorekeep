@@ -467,13 +467,42 @@ function startPoll() {
   pollTimer = setInterval(() => refresh(), SYNC_POLL_MS);
 }
 
+/**
+ * 清空与「上一个房间」绑定的快照（init 时调用，避免换房/重进时闪现上一房间数据）。
+ * 清：room / me / members / records / batches / activeBatch / latestUnit / permissions /
+ *     groups / labels / statusTags / pendingText / pendingCharge / 计数类。
+ * 复位：onlyMine（用户裁决 2：每次进房默认显示全部，筛选不跨房间保留）。
+ * 保留：phase（由 init 置 loading）、conn（由 refresh/startWatch 重算），以及与房间无关的
+ *      偏好（theme / hide_invalid / haptic / expandDefault 等都在 storage，不进快照）。
+ */
+function clearRoomState() {
+  st.room = null;
+  st.me = null;
+  st.members = [];
+  st.records = [];
+  st.batches = [];
+  st.activeBatch = null;
+  st.latestUnit = null;
+  st.permissions = {};
+  st.groups = [];
+  st.labels = [];
+  st.statusTags = [];
+  st.pendingText = [];
+  st.pendingCharge = null;
+  st.settleModeText = '';
+  st.onlineCount = 0;
+  st.recordCount = 0;
+  st.recordsHasMore = false;
+  st.onlyMine = false;
+}
+
 async function init(id) {
   stopSync();
   roomId = id;
   disposed = false;
   reconnectAttempts = 0;
+  clearRoomState();
   st.phase = 'loading';
-  st.room = null;
   st.error = null;
   emit();
   await refresh();

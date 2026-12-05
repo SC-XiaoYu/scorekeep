@@ -50,7 +50,7 @@ test('J-5 / J-6：结算 24 小时超时回进行中，72 小时强制删除', a
   assert.strictEqual(roomDoc.disbandReason, 'settle_timeout_72h');
 });
 
-test('J-7 24 小时无人在线 → 自动解散', async () => {
+test('J-7 24 小时到期无人在线 → 不再立即解散，硬到期（+1h）后 J-10 强解', async () => {
   const h = createHarness();
   const room = await h.act('A', 'room.create', { settleMode: 'score' });
   await h.act('B', 'room.join', { code: room.code });
@@ -59,13 +59,20 @@ test('J-7 24 小时无人在线 → 自动解散', async () => {
   h.advance(24 * 3600000 + 1000);
   const out = await lifecycleTask.run(ctxOf(h));
   assert.strictEqual(out.J7, 1);
-  const roomDoc = await h.room(room.roomId);
-  assert.strictEqual(roomDoc.isDeleted, true);
-  assert.strictEqual(roomDoc.disbandReason, 'auto_no_online');
+  let roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.isDeleted, false, '新规则：到期无在线不再立即解散');
+  assert.strictEqual(roomDoc.status, 'playing');
   assert.strictEqual(roomDoc.renewState, 'none');
+
+  h.setNow(roomDoc.hardExpiresAt + 1000);
+  const out2 = await lifecycleTask.run(ctxOf(h));
+  assert.strictEqual(out2.J10, 1);
+  roomDoc = await h.room(room.roomId);
+  assert.strictEqual(roomDoc.isDeleted, true);
+  assert.strictEqual(roomDoc.disbandReason, 'force_expired');
 });
 
-test('J-8 / J-9 / J-10：24 小时发起续期 → 超时 → 48 小时强制解散', async () => {
+test('J-8 / J-9 / J-10：24 小时发起续期 → 全票通过 → 续期时刻 +24h（可再次续期）', async () => {
   const h = createHarness();
   const room = await h.act('A', 'room.create', { settleMode: 'score' });
   await h.act('B', 'room.join', { code: room.code });
@@ -80,18 +87,22 @@ test('J-8 / J-9 / J-10：24 小时发起续期 → 超时 → 48 小时强制解
   assert.strictEqual(roomDoc.renewState, 'pending');
   assert.deepStrictEqual([...roomDoc.pending.renew.requiredOpenids].sort(), ['A', 'B']);
 
-  const beforeRenew = await h.room(room.roomId);
   const accepted = await h.act('A', 'room.renewRespond', { roomId: room.roomId, accept: true });
   assert.strictEqual(accepted.status, 'pending');
+  const passedAt = h.now();
   const passed = await h.act('B', 'room.renewRespond', { roomId: room.roomId, accept: true });
   assert.strictEqual(passed.status, 'passed');
   roomDoc = await h.room(room.roomId);
-  assert.strictEqual(roomDoc.renewState, 'passed');
-  assert.strictEqual(roomDoc.expiresAt, beforeRenew.expiresAt + 24 * 3600000);
-  assert.strictEqual(roomDoc.hardExpiresAt, roomDoc.expiresAt + 24 * 3600000);
+  // 新规则：通过后 renewState 复位 'none'（下一轮可再次续期）、expiresAt = 通过时刻 + 24h
+  assert.strictEqual(roomDoc.renewState, 'none');
+  assert.strictEqual(roomDoc.renewPassedAt, passedAt);
+  assert.strictEqual(roomDoc.expiresAt, passedAt + 24 * 3600000);
+  assert.strictEqual(roomDoc.hardExpiresAt, roomDoc.expiresAt + 3600000);
+  assert.strictEqual(roomDoc.pending.renew, null);
+  assert.strictEqual(roomDoc.status, 'playing');
 });
 
-test('J-9 续期超时视为不续期，48 小时强制解散', async () => {
+test('J-9 续期超时视为不续期 → hardExpiresAt（到期 +1h）强制解散', async () => {
   const h = createHarness();
   const room = await h.act('A', 'room.create', { settleMode: 'score' });
   await h.act('B', 'room.join', { code: room.code });
@@ -105,11 +116,13 @@ test('J-9 续期超时视为不续期，48 小时强制解散', async () => {
   assert.strictEqual(out9.J9, 1);
   let roomDoc = await h.room(room.roomId);
   assert.strictEqual(roomDoc.renewState, 'failed');
+  assert.strictEqual(roomDoc.hardExpiresAt, roomDoc.expiresAt + 3600000);
   h.setNow(roomDoc.hardExpiresAt + 1000);
   const out10 = await lifecycleTask.run(ctxOf(h));
   assert.strictEqual(out10.J10, 1);
   roomDoc = await h.room(room.roomId);
-  assert.strictEqual(roomDoc.disbandReason, 'force_48h');
+  assert.strictEqual(roomDoc.disbandReason, 'force_expired');
+  assert.strictEqual(roomDoc.isDeleted, true);
 });
 
 test('J-3 撤回 10 分钟超时 / J-4 解散投票超时 / J-17 jobs 清理', async () => {

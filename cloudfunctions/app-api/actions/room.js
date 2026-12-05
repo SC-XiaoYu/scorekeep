@@ -68,7 +68,7 @@ async function createRoom(ctx, payload) {
         createdAt: now,
         lastActivityAt: now,
         expiresAt: now + C.ROOM_TTL_MS,
-        hardExpiresAt: now + C.ROOM_TTL_MS + C.HARD_TTL_EXTRA_MS,
+        hardExpiresAt: now + C.ROOM_TTL_MS + C.HARD_EXPIRE_GRACE_MS,
         renewState: 'none',
         ownerDissolveCooldownUntil: null,
         settledAt: null,
@@ -696,11 +696,16 @@ async function renewRespond(ctx, payload) {
     const all = (renew.requiredOpenids || []).every((oid) => approved.indexOf(oid) >= 0);
     if (all) {
       outcome = 'passed';
+      // 新规则（PRD 4.11.1「可再次续期」）：
+      //   expiresAt = 本次续期通过时刻 + 24h；hardExpiresAt = expiresAt + 1h；
+      //   renewState 复位 'none'（返回体仍报 passed 供前端 toast），下一轮 24h 到期由 J-7/J-8 再次发起。
+      const nextExpiresAt = now + C.ROOM_TTL_MS;
       await tx.collection('rooms').doc(roomId).update({
         data: {
-          renewState: 'passed',
-          expiresAt: (room.expiresAt || now) + C.ROOM_TTL_MS,
-          hardExpiresAt: (room.expiresAt || now) + C.ROOM_TTL_MS + C.HARD_TTL_EXTRA_MS,
+          renewState: 'none',
+          renewPassedAt: now,
+          expiresAt: nextExpiresAt,
+          hardExpiresAt: nextExpiresAt + C.HARD_EXPIRE_GRACE_MS,
           pending: db.command.set(Object.assign({}, room.pending, { renew: null }))
         }
       });

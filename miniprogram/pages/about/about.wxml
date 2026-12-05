@@ -20,7 +20,7 @@
 
     <view class="card block">
       <view class="block-title">数据留存</view>
-      <text class="block-text">进行中房间按 24 小时 / 48 小时规则处理；已结算房间逐笔明细保留 7 天，每日汇总长期保留；房间解散后实时数据清空，历史快照仍保留 7 天。</text>
+      <text class="block-text">进行中房间默认 24 小时有效，到期后 1 小时内无人续期将自动解散；已结算房间逐笔明细保留 7 天，每日汇总长期保留；房间解散后实时数据清空，历史快照仍保留 7 天。</text>
     </view>
 
     <view class="about-links">
