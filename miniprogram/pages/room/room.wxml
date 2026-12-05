@@ -93,7 +93,7 @@
       <view class="result-banner">
         <view class="rb-title">结算结果</view>
         <view class="rb-sub">{{resultModeText}}</view>
-        <view class="rb-total">{{resultTotalsText}}</view>
+        <view class="rb-total">{{resultFlowText}}</view>
       </view>
 
       <view wx:if="{{!result}}" class="result-loading">
@@ -358,6 +358,17 @@
     confirmText="续期"
     bind:confirm="renewAgree"
     bind:cancel="renewReject"
+  ></dialog>
+
+  <!-- 模态：重进自愈超时 → 手动重试窗（T56） -->
+  <dialog
+    visible="{{rejoinVisible}}"
+    title="重新加入房间"
+    content="你已离开该房间，是否重新加入？"
+    cancelText="稍后"
+    confirmText="重新加入"
+    bind:confirm="rejoinRetry"
+    bind:cancel="rejoinLater"
   ></dialog>
 
   <!-- 模态：通用二次确认 -->

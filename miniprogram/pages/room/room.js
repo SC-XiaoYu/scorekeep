@@ -15,6 +15,11 @@ const prefs = require('../../utils/settings');
 const haptics = require('../../utils/haptics');
 
 const MAX_AMOUNT = 999999;
+// 重进自愈节流（T56）：自动尝试最多 2 次（onLoad 首发算 1 次，onShow 最多再 1 次），
+// 相邻两次自动尝试间隔 ≥10s；发起后 3s 未成功（请求悬挂/网络慢）→ 弹手动重试窗。
+const REJOIN_MAX_AUTO = 2;
+const REJOIN_MIN_GAP_MS = 10000;
+const REJOIN_TIMEOUT_MS = 3000;
 
 Page({
   data: {
@@ -69,7 +74,7 @@ Page({
     // 结算结果
     result: null,
     resultPlayers: [],
-    resultTotalsText: '',
+    resultFlowText: '',
     resultModeText: '',
     shareTokens: null,
     shareAnonymous: false,
@@ -101,6 +106,8 @@ Page({
     recordConfirmLabel: '',
     recordConfirmAmount: '',
     discardVisible: false,
+    // 重进自愈超时 → 手动重试窗（T56）
+    rejoinVisible: false,
     actionConfirmVisible: false,
     actionConfirmTitle: '',
     actionConfirmContent: '',
@@ -129,7 +136,8 @@ Page({
     this.offStore = store.subscribe((st) => this.applyStore(st));
     this.resetTransientState();
     this._timer = setInterval(() => this.tick(), 1000);
-    // 自愈：初始化完成后若本人已离场且房间仍在进行中，自动重新加入（单点覆盖所有入口）
+    // 自愈首发：初始化完成后若本人已离场且房间仍在进行中，自动重新加入（单点覆盖所有入口）；
+    // 后续切回由 onShow 触发，次数/间隔由 maybeRejoin 节流（T56）
     store
       .init(roomId)
       .then(() => this.maybeRejoin())
@@ -147,13 +155,22 @@ Page({
     this._fatalHandled = false;
     this._closedHandled = false;
     this._rejoinTried = false;
+    this._rejoinCount = 0;
+    this._rejoinAt = 0;
     this._rejoinPending = false;
+    this._rejoinGaveUp = false;
+    this._rejoinToken = 0;
+    this._rejoinOwner = 0;
+    this._rejoinTimedOut = 0;
+    this._rejoinTimeoutMs = REJOIN_TIMEOUT_MS;
+    this.clearRejoinTimer();
   },
 
   onUnload() {
     if (this.offTheme) this.offTheme();
     if (this.offStore) this.offStore();
     if (this._timer) clearInterval(this._timer);
+    this.clearRejoinTimer();
     presence.stop(true);
     store.destroy();
     try {
@@ -172,6 +189,8 @@ Page({
     // 从设置页返回时重新应用「隐藏未生效记录」等偏好
     if (this._shownOnce) store.refresh();
     else this._shownOnce = true;
+    // 切回房间时也尝试自愈（T56）：节流/次数由 maybeRejoin 内部裁决，非 left 态零副作用
+    this.maybeRejoin();
   },
 
   // ── store → 页面
@@ -232,6 +251,10 @@ Page({
       const s = room.pending.settlement;
       data.settleProgressText = `已同意 ${(s.approvedOpenids || []).length} / ${(s.requiredOpenids || []).length}`;
     }
+    // 重进自愈（T56）：房态已不再是「本人离场 + 进行中」时，手动重试窗没有意义 → 自动收起
+    if (this.data.rejoinVisible && (!room || !st.me || st.me.state !== 'left' || room.status !== 'playing')) {
+      data.rejoinVisible = false;
+    }
     this.setData(data);
     this.tick();
     this.handleModals(st);
@@ -242,6 +265,8 @@ Page({
 
   reload() {
     this.resetTransientState();
+    // 显式重载 = 用户主动「再试一次」：收起重试窗，并按新实例重新计数（_rejoinGaveUp 已复位）
+    this.setData({ rejoinVisible: false });
     store
       .init(this.data.roomId)
       .then(() => this.maybeRejoin())
@@ -250,34 +275,111 @@ Page({
   },
 
   /**
-   * 房间页自愈：进入时若本人已离场（服务端 me.state==='left'）且房间仍在进行中，
+   * 房间页自愈：进入页面 / 切回页面时若本人已离场（服务端 me.state==='left'）且房间仍在进行中，
    * 自动重新加入以恢复记账权限（用户裁决 1：不保持只读）。
-   * - 单点覆盖房卡 / 加入过的房间 / 分享 / 深链等全部入口；
-   * - 每次进入页面最多尝试一次（_rejoinTried）：init→应 join→refresh 之间不再回调本方法，
-   *   即使 refresh 再次触发 applyStore 也不会重入，杜绝 join 循环；
-   * - 仅首次进入（onLoad）与显式重新加载（reload）调用；onShow 的刷新不触发；
-   * - me.state 已是 active / 非 playing / 无 room.code 时直接返回（零副作用）。
+   * 节流（T56「切回也自愈，但不过度尝试」）：
+   * - 同一页面实例最多自动尝试 REJOIN_MAX_AUTO(2) 次：onLoad 首发算第 1 次，onShow 最多再 1 次；
+   * - 相邻两次自动尝试间隔 ≥ REJOIN_MIN_GAP_MS(10s)：10s 内的切回/刷新不叠加请求；
+   * - 已成功（me.state 变 active）、用户选过「稍后」（_rejoinGaveUp）或次数用尽 → 不再自动尝试；
+   * - _rejoinPending 防并发重复；active / 非 playing / 无 room.code 时直接返回（零副作用）。
+   * - 手动入口（reload / 手动重试窗）复用 tryRejoin，不受自动次数量限制。
    */
   async maybeRejoin() {
-    if (this._rejoinTried || this._rejoinPending) return;
+    if (this._rejoinPending || this._rejoinGaveUp) return;
     const st = store.get();
     const room = st.room;
     const me = st.me;
     if (!room || !me || !room.code) return;
     if (me.state !== 'left' || room.status !== 'playing') return;
+    const count = this._rejoinCount || 0;
+    if (count >= REJOIN_MAX_AUTO) return;
+    const lastAt = this._rejoinAt || 0;
+    const now = Date.now();
+    if (lastAt && now - lastAt < REJOIN_MIN_GAP_MS) return;
+    this._rejoinCount = count + 1;
     this._rejoinTried = true;
+    this._rejoinAt = now;
+    await this.tryRejoin();
+  },
+
+  /**
+   * 执行一次 room.join 自愈（自动 / 手动重试共用）：
+   * - 成功：静默（不弹 toast），再 store.refresh() 复用既有初始化后的快照/watch 通道；
+   * - 失败：沿用既有错误码分支（handleRejoinFailed）；
+   * - 3s 未返回：视为请求悬挂 —— 释放 _rejoinPending（允许手动重试），本轮结果作废
+   *   （token 失效，迟到结果不弹 toast、不再 refresh），并弹出手动重试窗。
+   */
+  async tryRejoin() {
+    if (this._rejoinPending) return false;
+    const st = store.get();
+    const room = st.room;
+    const me = st.me;
+    if (!room || !me || !room.code) return false;
+    if (me.state !== 'left' || room.status !== 'playing') return false;
+    const token = (this._rejoinToken = (this._rejoinToken || 0) + 1);
+    this._rejoinOwner = token;
     this._rejoinPending = true;
+    this.clearRejoinTimer();
+    this._rejoinTimer = setTimeout(() => {
+      this._rejoinTimer = null;
+      if (this._rejoinOwner !== token) return;
+      // 悬挂：先释放锁让用户能手动重试，再把本轮标记为作废
+      this._rejoinPending = false;
+      this._rejoinTimedOut = token;
+      this.showRejoinRetry();
+    }, this._rejoinTimeoutMs || REJOIN_TIMEOUT_MS);
     let joined = false;
+    let failed = null;
     try {
       await api.call('room.join', { code: room.code });
       joined = true;
     } catch (e) {
-      this.handleRejoinFailed(e);
+      failed = e;
     } finally {
-      this._rejoinPending = false;
+      // 只清本轮自己持有的锁/定时器（超时后已开新一轮时不得清掉新一轮的）
+      if (this._rejoinOwner === token) {
+        this.clearRejoinTimer();
+        this._rejoinPending = false;
+      }
     }
-    // 重新取快照/权限（room.get）；失败不阻断页面，watch/轮询会补一次
-    if (joined) await store.refresh();
+    // 本轮已超时作废（或已被手动重试的新一轮接管）：迟到结果静默丢弃
+    if (this._rejoinTimedOut === token || this._rejoinOwner !== token) return false;
+    if (!joined) {
+      this.handleRejoinFailed(failed);
+      return false;
+    }
+    if (this.data.rejoinVisible) this.setData({ rejoinVisible: false });
+    // 复用既有刷新通道（room.get）；watch 订阅只在 store.init 内建立，refresh 不会重复订阅
+    await store.refresh();
+    return true;
+  },
+
+  clearRejoinTimer() {
+    if (this._rejoinTimer) {
+      clearTimeout(this._rejoinTimer);
+      this._rejoinTimer = null;
+    }
+  },
+
+  /** 自动尝试 3s 未成功 → 手动重试窗（已重新成为 active / 已选稍后 / 房态不再可加入时不弹） */
+  showRejoinRetry() {
+    if (this._rejoinGaveUp) return;
+    const st = store.get();
+    if (!st.room || !st.me || st.me.state !== 'left' || st.room.status !== 'playing' || !st.room.code) return;
+    this.setData({ rejoinVisible: true });
+  },
+
+  /** 手动重试窗：重新加入（不受自动次数/间隔限制，仍由 _rejoinPending 防重复） */
+  async rejoinRetry() {
+    this.setData({ rejoinVisible: false });
+    await this.tryRejoin();
+  },
+
+  /** 手动重试窗：稍后 → 保持只读，不再自动尝试（手动 reload / 下次进入仍可再试） */
+  rejoinLater() {
+    this._rejoinGaveUp = true;
+    this.clearRejoinTimer();
+    this.setData({ rejoinVisible: false });
   },
 
   /** 自愈 join 失败按错误码分支提示，不静默失败 */
@@ -604,14 +706,20 @@ Page({
           isMe: p.openid === this._meOpenid
         });
       });
-      const totalsText =
-        r.settleMode === 'money'
-          ? `应收合计 ${format.yuan(r.totals.creditCents)} 元 = 应付合计 ${format.yuan(r.totals.debitCents)} 元`
-          : '净分合计 0';
+      // 结算结果改为当前用户口径：毛收入 / 毛支出 / 净额（不再显示房间总额校验文案）
+      const st = store.get();
+      const flow = label.settlementFlow({
+        meOpenid: this._meOpenid,
+        settleMode: r.settleMode,
+        unitPriceCents: r.unitPriceCents,
+        result: r,
+        records: (st && st.records) || [],
+        batches: (st && st.batches) || []
+      });
       this.setData({
         result: r,
         resultPlayers: players,
-        resultTotalsText: totalsText,
+        resultFlowText: label.settlementFlowText(flow),
         resultModeText: r.settleMode === 'money' ? `按每分 ${format.price(r.unitPriceCents)} 元换算` : '只记分 · 不换算',
         shareTokens: r.shareTokens || null
       });
@@ -1187,10 +1295,21 @@ Page({
           avatarText: m.avatarText
         };
       });
-    let totalText = '净分合计 0';
-    if (mode === 'money' && price) {
-      const totals = money.totalsOf(this.data.members, price);
-      totalText = `应收合计 ${format.yuan(totals.creditCents)} 元 = 应付合计 ${format.yuan(totals.debitCents)} 元`;
+    // 结算确认预览：房间尚未结算，客户端只持有最近 50 条记录窗口（room.get 裁剪），
+    // 本机推导毛收入/毛支出在 >50 笔时会算少（T60 回归），所以这里只给当前用户净分，
+    // 收支明细以结算结果页为准（后端用全量 records+batches 写入 settlement.result）。
+    const me = (this.data.members || []).find((m) => m.openid === this._meOpenid);
+    const netScore = Number((me && me.netScore) || 0);
+    let totalText;
+    if (mode === 'money' && !price) {
+      totalText = '输入单价后显示换算结果';
+    } else if (mode === 'money') {
+      const cents = money.amountCents(netScore, price);
+      const netMoneyText = cents > 0 ? `净得 ${format.yuan(cents)} 元` : cents < 0 ? `净付 ${format.yuan(-cents)} 元` : '收支相抵';
+      totalText = `${netMoneyText} · 收支明细结算后可见`;
+    } else {
+      const netScoreText = netScore > 0 ? `净得 ${netScore} 分` : netScore < 0 ? `净付 ${-netScore} 分` : '收支相抵';
+      totalText = `${netScoreText} · 收支明细结算后可见`;
     }
     this.setData({ settlePlayers: players, settleTotalText: totalText });
   },

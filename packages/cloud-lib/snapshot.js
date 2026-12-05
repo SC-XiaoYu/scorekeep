@@ -12,6 +12,7 @@ const { withRoomTx, getDoc, fetchAll, memberId, withoutId } = require('./db');
 const { emptyPending } = require('./pending');
 const guard = require('./guard');
 const { sumScores } = require('../core/src/score');
+const label = require('../core/src/label');
 const { assertNoPendingRecords } = require('./invariants');
 
 const { ROOM_STATUS, RECORD_STATUS, SETTLE_MODE } = C;
@@ -23,16 +24,32 @@ const SNAPSHOT_RECORD_CHUNK = 200;
 const SNAPSHOT_BATCH_CHUNK = 20;
 const SNAPSHOT_CHUNK_COLLECTION = 'history_chunks';
 
-function buildPlayers(members, mode, unitPriceCents) {
+/**
+ * 参与者行（settlement.result.players / 快照 participants）。
+ * 毛收入/毛支出（incomeScore/expenseScore，单位「积分分」）必须由调用方按**全量** records+batches
+ * 计算后传入：客户端只有 50 条记录窗口，>50 笔时靠记录窗口推导会算少（T60 回归）——
+ * 所以后端在结算落库时写死这两个字段，`settle.result` 透传，客户端优先读取。
+ * @param {Array} members
+ * @param {string} mode SETTLE_MODE.MONEY | SCORE
+ * @param {number|null} unitPriceCents
+ * @param {Object<string,{income:number,expense:number}>} [flows] label.flowsByOpenid 的结果
+ */
+function buildPlayers(members, mode, unitPriceCents, flows) {
+  const flowMap = flows || {};
   return (members || [])
-    .map((m) => ({
-      openid: m.openid,
-      nickName: m.nickName,
-      avatarFileID: m.avatarFileID || null,
-      netScore: m.netScore || 0,
-      left: m.state === 'left',
-      amountCents: mode === SETTLE_MODE.MONEY ? money.amountCents(m.netScore || 0, unitPriceCents) : null
-    }))
+    .map((m) => {
+      const flow = flowMap[m.openid] || {};
+      return {
+        openid: m.openid,
+        nickName: m.nickName,
+        avatarFileID: m.avatarFileID || null,
+        netScore: m.netScore || 0,
+        incomeScore: Number(flow.income) || 0,
+        expenseScore: Number(flow.expense) || 0,
+        left: m.state === 'left',
+        amountCents: mode === SETTLE_MODE.MONEY ? money.amountCents(m.netScore || 0, unitPriceCents) : null
+      };
+    })
     .sort((a, b) => b.netScore - a.netScore);
 }
 
@@ -43,6 +60,11 @@ function mvpOf(players) {
   return players.filter((p) => p.netScore === max).map((p) => p.openid);
 }
 
+/**
+ * 结算结果（settlement.result）：players 里每人带 incomeScore/expenseScore（由 buildPlayers 按全量口径写入），
+ * totals 仍是净分换算的应收/应付合计（正负各自求和，不可再相加）。客户端读 result.players 的收支，
+ * 不再回落到 50 条记录窗口（T60）。
+ */
 function buildResult(players, mode, unitPriceCents) {
   const totals =
     mode === SETTLE_MODE.MONEY
@@ -252,7 +274,7 @@ async function completeSettlement(db, roomId, settlementId) {
     return (res && res.data) || [];
   })();
 
-  const players = buildPlayers(members, mode, price);
+  const players = buildPlayers(members, mode, price, label.flowsByOpenid(records, batches));
   const result = buildResult(players, mode, price);
   const settledAt = clockNow();
   const date = shanghaiDate(settledAt);

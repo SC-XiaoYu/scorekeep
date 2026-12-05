@@ -5,7 +5,7 @@
 'use strict';
 
 const C = require('./constants');
-const { formatScore } = require('./money');
+const { amountCents, formatScore, formatYuan } = require('./money');
 const revokeCore = require('./revoke');
 const time = require('./time');
 
@@ -421,6 +421,180 @@ function scoreText(netScore) {
   return formatScore(netScore);
 }
 
+/** 收付流水归一：兼容房间快照 fromOpenid/toOpenid 与历史快照 from/to */
+function transferOf(t) {
+  if (!t) return { from: '', to: '', amount: 0 };
+  return {
+    from: String(t.fromOpenid || t.from || ''),
+    to: String(t.toOpenid || t.to || ''),
+    amount: Number(t.amount) || 0
+  };
+}
+
+/**
+ * settlement.result 里显式给出的当前用户流水（优先于记录推导）。
+ * 支持玩家行字段 incomeScore/expenseScore（或 income/expense），
+ * 也支持 result.matchings / result.flows 的配平结果（{fromOpenid,toOpenid,amount}）。
+ * @returns {{income:number,expense:number}|null}
+ */
+function resultFlowOf(result, meOpenid) {
+  const r = result || {};
+  const players = Array.isArray(r.players) ? r.players : [];
+  const me = meOpenid ? players.find((p) => p && p.openid === meOpenid) : null;
+  if (
+    me &&
+    (me.incomeScore !== undefined || me.expenseScore !== undefined || me.income !== undefined || me.expense !== undefined)
+  ) {
+    return {
+      income: Number(me.incomeScore !== undefined ? me.incomeScore : me.income) || 0,
+      expense: Number(me.expenseScore !== undefined ? me.expenseScore : me.expense) || 0
+    };
+  }
+  const list = Array.isArray(r.matchings) ? r.matchings : Array.isArray(r.flows) ? r.flows : null;
+  if (!list) return null;
+  let income = 0;
+  let expense = 0;
+  for (const t of list) {
+    const x = transferOf(t);
+    if (!x.amount) continue;
+    if (x.to === meOpenid) income += x.amount;
+    if (x.from === meOpenid) expense += x.amount;
+  }
+  return { income, expense };
+}
+
+/**
+ * 全量口径：每位玩家的毛收入/毛支出（积分「分」）。
+ * 客户端只有 50 条记录窗口，>50 笔会算少，所以后端结算必须用这个函数按全量数据落库；
+ * recordsFlowOf / settlementFlow 也走同一实现（唯一口径，避免两套算法漂移）。
+ * 口径：收款方 = 收入，付款方 = 支出，不做净额相抵。
+ * - 指定支付/收取：fromOpenid 支出、toOpenid 收入（charge 由收款方发起，方向同）；
+ * - 不指定收付：以账平批次 matchings 的 from/to 为准，同一批次只计一次；
+ *   批次缺 matchings 时回退该批申报方向（credit=收入、debit=支出）；
+ * - 只计 status=effective 的记录，待确认/已拒绝/已取消/已撤回/账不平撤销均不计。
+ * @param {Array} records
+ * @param {Array} batches
+ * @returns {Object<string,{income:number,expense:number}>} openid → 毛收入/毛支出
+ */
+function flowsByOpenid(records, batches) {
+  const out = Object.create(null);
+  const add = (openid, key, amount) => {
+    const openidText = String(openid || '');
+    if (!openidText || !amount) return;
+    const cur = out[openidText] || (out[openidText] = { income: 0, expense: 0 });
+    cur[key] += amount;
+  };
+  const batchById = Object.create(null);
+  for (const b of batches || []) {
+    if (b) batchById[b._id || b.batchId || ''] = b;
+  }
+  const seenBatch = Object.create(null);
+  for (const r of records || []) {
+    if (!r || r.status !== RECORD_STATUS.EFFECTIVE) continue;
+    if (r.type === RECORD_TYPE.PAY || r.type === RECORD_TYPE.CHARGE) {
+      const x = transferOf(r);
+      add(x.to, 'income', x.amount);
+      add(x.from, 'expense', x.amount);
+      continue;
+    }
+    if (r.type !== RECORD_TYPE.UNSPECIFIED) continue;
+    const batchId = r.batchId || '';
+    if (!batchId || seenBatch[batchId]) continue;
+    seenBatch[batchId] = true;
+    const batch = batchById[batchId];
+    const matchings = batch && Array.isArray(batch.matchings) ? batch.matchings : [];
+    if (matchings.length) {
+      for (const m of matchings) {
+        const x = transferOf(m);
+        add(x.to, 'income', x.amount);
+        add(x.from, 'expense', x.amount);
+      }
+      continue;
+    }
+    const entries = batch && Array.isArray(batch.entries) && batch.entries.length ? batch.entries : [r];
+    for (const e of entries) {
+      const openid = String(e.openid || e.creatorOpenid || e.creator || '');
+      if (!openid) continue;
+      add(openid, e.direction === DIRECTION.CREDIT ? 'income' : 'expense', Number(e.amount) || 0);
+    }
+  }
+  return out;
+}
+
+/**
+ * 从房间记录 + 账平批次 matchings 推导当前用户毛收入/毛支出（积分「分」）。
+ * 判定口径见 flowsByOpenid（同一实现，recordsFlowOf 只是取「我」的那一行）。
+ * @param {Array} records
+ * @param {Array} batches
+ * @param {string} meOpenid
+ * @returns {{income:number,expense:number}}
+ */
+function recordsFlowOf(records, batches, meOpenid) {
+  const mine = flowsByOpenid(records, batches)[String(meOpenid || '')];
+  return mine ? { income: Number(mine.income) || 0, expense: Number(mine.expense) || 0 } : { income: 0, expense: 0 };
+}
+
+/**
+ * 当前用户结算流水（毛收入 / 毛支出 / 净额）。
+ * 数据来源优先级：settlement.result 显式流水 > 房间记录 + 账平批次 matchings。
+ * 金额同时给出积分口径（*Score）与分钱口径（*Cents，仅 money 模式且单价有效时）；
+ * 净额 = 收入 - 支出，正=净得、负=净付、0=收支相抵。
+ * @param {{meOpenid?:string, settleMode?:string, unitPriceCents?:number|null,
+ *   result?:object, records?:Array, batches?:Array}} input
+ * @returns {{settleMode:string,unitPriceCents:number|null,incomeScore:number,expenseScore:number,
+ *   netScore:number,incomeCents:number|null,expenseCents:number|null,netCents:number|null,
+ *   source:string}}
+ */
+function settlementFlow(input) {
+  const p = input || {};
+  const meOpenid = String(p.meOpenid || '');
+  const mode = p.settleMode === SETTLE_MODE.MONEY ? SETTLE_MODE.MONEY : SETTLE_MODE.SCORE;
+  const rawPrice = p.unitPriceCents;
+  const price = mode === SETTLE_MODE.MONEY && rawPrice !== null && rawPrice !== undefined ? Number(rawPrice) : null;
+  const hasPrice = price !== null && Number.isFinite(price);
+  const explicit = resultFlowOf(p.result, meOpenid);
+  const derived = explicit || recordsFlowOf(p.records, p.batches, meOpenid);
+  const incomeScore = Number(derived.income) || 0;
+  const expenseScore = Number(derived.expense) || 0;
+  const netScore = incomeScore - expenseScore;
+  const incomeCents = hasPrice ? amountCents(incomeScore, price) : null;
+  const expenseCents = hasPrice ? amountCents(expenseScore, price) : null;
+  const netCents = hasPrice ? amountCents(netScore, price) : null;
+  return {
+    settleMode: mode,
+    unitPriceCents: hasPrice ? price : null,
+    incomeScore,
+    expenseScore,
+    netScore,
+    incomeCents,
+    expenseCents,
+    netCents,
+    source: explicit ? 'result' : 'records'
+  };
+}
+
+/**
+ * 结算流水文案（当前用户口径，彻底替代房间总额校验文案）。
+ * money：`收入 X 元 · 支出 Y 元 · 净得/净付 Z 元`（净 0 → 「收支相抵」）；
+ * score：`收到 X 分 · 付出 Y 分 · 净得/净付 Z 分`（净 0 → 「收支相抵」）。
+ * 金额只出现「元」字，禁止 ¥ / $；小数位与 money.formatYuan 一致（恒 2 位）。
+ * 单价缺失（输入中）时退回积分口径，避免输出「— 元」。
+ * @param {object} flow settlementFlow 结果
+ * @returns {string}
+ */
+function settlementFlowText(flow) {
+  const f = flow || {};
+  const netScore = Number(f.netScore) || 0;
+  const netScoreText = netScore > 0 ? `净得 ${netScore} 分` : netScore < 0 ? `净付 ${-netScore} 分` : '收支相抵';
+  if (f.settleMode === SETTLE_MODE.MONEY && f.incomeCents !== null && f.incomeCents !== undefined) {
+    const netCents = Number(f.netCents) || 0;
+    const netText =
+      netCents > 0 ? `净得 ${formatYuan(netCents)} 元` : netCents < 0 ? `净付 ${formatYuan(-netCents)} 元` : '收支相抵';
+    return `收入 ${formatYuan(f.incomeCents)} 元 · 支出 ${formatYuan(f.expenseCents)} 元 · ${netText}`;
+  }
+  return `收到 ${Number(f.incomeScore) || 0} 分 · 付出 ${Number(f.expenseScore) || 0} 分 · ${netScoreText}`;
+}
+
 const REVOKE_TYPE_TEXT = {
   [RECORD_TYPE.PAY]: '指定支付',
   [RECORD_TYPE.CHARGE]: '指定收取',
@@ -603,6 +777,11 @@ module.exports = {
   recordGroupMeta,
   revokeScopeSummary,
   scoreText,
+  resultFlowOf,
+  flowsByOpenid,
+  recordsFlowOf,
+  settlementFlow,
+  settlementFlowText,
   revokeUnitLabel,
   revokeCopy,
   revokeScopeLines,

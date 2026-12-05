@@ -5,6 +5,7 @@ const { createHarness } = require('../helpers/harness');
 const { fetchAll } = require('../../cloudfunctions/app-api/lib/db');
 const { compactRecords, compactBatches } = require('../../cloudfunctions/app-api/lib/snapshot');
 const settleTask = require('../../cloudfunctions/job-timer/tasks/settle');
+const label = require('../../packages/core/src/label');
 
 /** 建 A/B 两人房并记 n 笔 A→B 的 pay，返回 { h, room } */
 async function roomWithPays(n, opts) {
@@ -494,4 +495,177 @@ test('CR-12 已结算解散后历史明细仍可读（purge 不删 history_chunk
   const detail = await h.act('A', 'history.detail', { roomId: room.roomId });
   assert.strictEqual(detail.available, true);
   assert.strictEqual(detail.snapshot.records.length, 401);
+});
+
+// ── T60 结算收支：后端按全量 records+batches 写入 result.players（不靠客户端 50 条记录窗口）
+test('T60 >50 笔回归锁：60 笔生效记录，settle.result 的毛收入按全量计算（不是 50 条窗口）', async () => {
+  const h = createHarness({ startAt: Date.parse('2026-12-04T20:00:00+08:00') });
+  const room = await h.act('A', 'room.create', { settleMode: 'money', unitPriceCents: 100 });
+  const others = ['B', 'C', 'D', 'E', 'F'];
+  for (const p of others) await h.act(p, 'room.join', { code: room.code });
+  // 6 人房 10 轮对账等价量：B..F 各向 A 付 12 笔 1 分 = 60 条生效记录，A 只有收入、无支出
+  for (const p of others) {
+    for (let i = 0; i < 12; i++) {
+      await h.act(p, 'record.pay', { roomId: room.roomId, toOpenid: 'A', amount: 1 });
+    }
+  }
+
+  // 客户端只有最近 50 条记录：按窗口推导 = 收入 50 分（修复前的错误值），真实值 60 分
+  const view = await h.act('A', 'room.get', { roomId: room.roomId });
+  assert.strictEqual(view.records.length, 50);
+  assert.strictEqual(view.recordsHasMore, true);
+  const windowed = label.settlementFlow({
+    meOpenid: 'A',
+    settleMode: 'money',
+    unitPriceCents: 100,
+    records: view.records,
+    batches: view.batches
+  });
+  assert.strictEqual(windowed.source, 'records');
+  assert.strictEqual(windowed.incomeScore, 50, '记录窗口只有 50 笔——修复前正是这个错误值');
+  assert.strictEqual(label.settlementFlowText(windowed), '收入 50.00 元 · 支出 0.00 元 · 净得 50.00 元');
+
+  const req = await h.act('A', 'settle.request', { roomId: room.roomId });
+  // 预览同源：settle.request 的 preview 也用全量口径（不是 50 条窗口）
+  assert.strictEqual(req.preview.players.find((p) => p.openid === 'A').incomeScore, 60);
+
+  let done = null;
+  for (const p of others) {
+    done = await h.act(p, 'settle.respond', {
+      roomId: room.roomId,
+      settlementId: req.settlementId,
+      accept: true
+    });
+  }
+  assert.strictEqual(done.status, 'passed');
+  const players = {};
+  for (const p of done.result.players) players[p.openid] = p;
+  assert.strictEqual(players.A.incomeScore, 60, '毛收入必须是全量 60 分，不是 50 条窗口的 50 分');
+  assert.strictEqual(players.A.expenseScore, 0);
+  assert.strictEqual(players.A.netScore, 60);
+  assert.strictEqual(players.A.amountCents, 6000);
+  for (const p of others) {
+    assert.strictEqual(players[p].incomeScore, 0);
+    assert.strictEqual(players[p].expenseScore, 12);
+    assert.strictEqual(players[p].amountCents, -1200);
+  }
+  // 与同屏总额自洽：毛收入 × 单价 = totals.creditCents；Σ收入 = Σ支出
+  assert.strictEqual(done.result.totals.creditCents, 6000);
+  assert.strictEqual(done.result.totals.debitCents, 6000);
+  assert.strictEqual(players.A.incomeScore * done.result.unitPriceCents, done.result.totals.creditCents);
+  assert.strictEqual(
+    done.result.players.reduce((s, p) => s + p.incomeScore, 0),
+    done.result.players.reduce((s, p) => s + p.expenseScore, 0)
+  );
+
+  // settle.result 透传：客户端读 result 即得全量收支，不再回落记录窗口
+  const result = await h.act('A', 'settle.result', { roomId: room.roomId });
+  const meP = result.players.find((p) => p.openid === 'A');
+  assert.strictEqual(meP.incomeScore, 60);
+  assert.strictEqual(meP.expenseScore, 0);
+  const flow = label.settlementFlow({
+    meOpenid: 'A',
+    settleMode: 'money',
+    unitPriceCents: 100,
+    result,
+    records: view.records,
+    batches: view.batches
+  });
+  assert.strictEqual(flow.source, 'result', '有后端收支字段时必须走 result，不回落到记录窗口');
+  assert.strictEqual(label.settlementFlowText(flow), '收入 60.00 元 · 支出 0.00 元 · 净得 60.00 元');
+});
+
+test('T60 账平批次 matchings 同批只算一次，毛收支按批次匹配归属', async () => {
+  const h = createHarness();
+  const room = await h.threePlayerRoom();
+  await h.act('A', 'record.unspecifiedSubmit', { roomId: room.roomId, direction: 'credit', amount: 10 });
+  await h.act('B', 'record.unspecifiedSubmit', { roomId: room.roomId, direction: 'credit', amount: 10 });
+  await h.act('C', 'record.unspecifiedSubmit', { roomId: room.roomId, direction: 'debit', amount: 20 });
+  const batch = (await h.batches(room.roomId))[0];
+  assert.strictEqual(batch.status, 'balanced');
+  assert.deepStrictEqual(
+    batch.matchings.map((m) => `${m.fromOpenid}>${m.toOpenid}:${m.amount}`).sort(),
+    ['C>A:10', 'C>B:10']
+  );
+
+  const st = await h.act('A', 'settle.request', { roomId: room.roomId });
+  await h.act('B', 'settle.respond', { roomId: room.roomId, settlementId: st.settlementId, accept: true });
+  const done = await h.act('C', 'settle.respond', { roomId: room.roomId, settlementId: st.settlementId, accept: true });
+  assert.strictEqual(done.status, 'passed');
+  const players = {};
+  for (const p of done.result.players) players[p.openid] = p;
+  // 同批 3 条申报 / 2 条匹配：若按申报条数重复累加，A 会得 30、C 会得 60
+  assert.strictEqual(players.A.incomeScore, 10);
+  assert.strictEqual(players.A.expenseScore, 0);
+  assert.strictEqual(players.B.incomeScore, 10);
+  assert.strictEqual(players.C.incomeScore, 0);
+  assert.strictEqual(players.C.expenseScore, 20);
+});
+
+test('T60 已撤回 / 已拒绝记录不进入毛收支', async () => {
+  const h = createHarness({ startAt: Date.parse('2026-12-04T20:00:00+08:00') });
+  const room = await h.act('A', 'room.create', { settleMode: 'money', unitPriceCents: 100 });
+  await h.act('B', 'room.join', { code: room.code });
+  // 生效：A 付 B 30
+  await h.act('A', 'record.pay', { roomId: room.roomId, toOpenid: 'B', amount: 30 });
+  // 被撤回：B 付 A 5（最近一笔），撤回通过后 status = revoked
+  h.advance(1000);
+  const revokedTarget = await h.act('B', 'record.pay', { roomId: room.roomId, toOpenid: 'A', amount: 5 });
+  const revokeReq = await h.act('A', 'revoke.request', {
+    roomId: room.roomId,
+    targetType: 'record',
+    targetId: revokedTarget.recordId
+  });
+  await h.act('B', 'revoke.respond', { roomId: room.roomId, revokeId: revokeReq.revokeId, accept: true });
+  // 被拒绝：B 发起收取（A 应付）7 分，A 拒绝 → status = rejected
+  h.advance(1000);
+  const charge = await h.act('B', 'record.chargeCreate', { roomId: room.roomId, fromOpenid: 'A', amount: 7 });
+  await h.act('A', 'record.chargeRespond', { roomId: room.roomId, recordId: charge.recordId, accept: false });
+
+  const st = await h.act('A', 'settle.request', { roomId: room.roomId });
+  const done = await h.act('B', 'settle.respond', {
+    roomId: room.roomId,
+    settlementId: st.settlementId,
+    accept: true
+  });
+  const players = {};
+  for (const p of done.result.players) players[p.openid] = p;
+  assert.strictEqual(players.B.incomeScore, 30, '只计生效的 A→B 30');
+  assert.strictEqual(players.B.expenseScore, 0);
+  assert.strictEqual(players.A.incomeScore, 0, '被撤回的 B→A 5 不算收入');
+  assert.strictEqual(players.A.expenseScore, 30, '被拒绝的收取 7 不算支出');
+});
+
+test('T60 历史 settlement（无 incomeScore/expenseScore）仍可返回，客户端回落推导不抛错', async () => {
+  const { h, room } = await roomWithPays(60);
+  const settlementId = await settleAll(h, room.roomId);
+
+  // 模拟上线前的结算结果：players 里没有收支字段
+  const doc = (await h.db.collection('settlements').doc(settlementId).get()).data;
+  const legacy = JSON.parse(JSON.stringify(doc.result));
+  for (const p of legacy.players) {
+    delete p.incomeScore;
+    delete p.expenseScore;
+  }
+  await h.db.collection('settlements').doc(settlementId).update({ data: { result: legacy } });
+
+  const out = await h.act('B', 'settle.result', { roomId: room.roomId });
+  const meP = out.players.find((p) => p.openid === 'B');
+  assert.strictEqual(meP.isMe, true);
+  assert.strictEqual(meP.incomeScore, undefined, '历史数据不伪造收支字段');
+  assert.strictEqual(out.totals.creditCents, 6000);
+
+  // 客户端兜底：result 无字段 → 回落记录窗口推导（旧行为，金额可能少算但绝不抛错）
+  const records = (await h.records(room.roomId)).slice(0, 50);
+  const flow = label.settlementFlow({
+    meOpenid: 'B',
+    settleMode: 'money',
+    unitPriceCents: 100,
+    result: out,
+    records,
+    batches: await h.batches(room.roomId)
+  });
+  assert.strictEqual(flow.source, 'records');
+  assert.strictEqual(flow.incomeScore, 50);
+  assert.strictEqual(label.settlementFlowText(flow), '收入 50.00 元 · 支出 0.00 元 · 净得 50.00 元');
 });

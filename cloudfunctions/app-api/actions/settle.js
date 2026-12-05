@@ -3,8 +3,9 @@
 
 const C = require('../core/constants');
 const money = require('../core/money');
+const label = require('../core/label');
 const { err } = require('../lib/errors');
-const { withRoomTx, getDoc, memberId, txMember, newId } = require('../lib/db');
+const { withRoomTx, getDoc, memberId, txMember, newId, fetchAll } = require('../lib/db');
 const { mergePending } = require('../lib/pending');
 const guard = require('../lib/guard');
 const { completeSettlement, buildPlayers, buildResult, signShareToken } = require('../lib/snapshot');
@@ -56,7 +57,12 @@ async function settleRequest(ctx, payload) {
   const requiredOpenids = members
     .filter((m) => m.state === MEMBER_STATE.ACTIVE && m.openid !== ctx.openid)
     .map((m) => m.openid);
-  const players = buildPlayers(members, mode, unitPriceCents);
+  // 预览与定稿同源：用全量 records + batches 算毛收入/毛支出（客户端只有 50 条记录窗口，
+  // 不能靠客户端推导）。结算中房间只读，故此刻的预览与 completeSettlement 取到的数据一致。
+  const previewRecords = await fetchAll(() => db.collection('records').where({ roomId }), { pageSize: 200, maxPages: 25 });
+  const previewBatches = (await db.collection('batches').where({ roomId }).limit(100).get()).data || [];
+  const flows = label.flowsByOpenid(previewRecords, previewBatches);
+  const players = buildPlayers(members, mode, unitPriceCents, flows);
   const preview = buildResult(players, mode, unitPriceCents);
 
   const settlementId = newId('st');
@@ -213,6 +219,9 @@ async function settleResult(ctx, payload) {
   const st = (res && res.data && res.data[0]) || null;
   if (!st || !st.result) throw err('ERR_STATE_DRIFT', { reason: 'settlement_result_missing' });
 
+  // players 原样透传：incomeScore/expenseScore 由 completeSettlement 按全量数据（records+batches）
+  // 写入 result.players，客户端优先读这两个字段，不再回落到 50 条记录窗口（T60）。
+  // 历史 settlement（这两个字段不存在）保持缺失，由客户端回落推导兜底，这里不伪造 0。
   const players = (st.result.players || []).map((p) =>
     Object.assign({}, p, {
       isMvp: (st.result.mvpOpenids || []).indexOf(p.openid) >= 0,

@@ -1,8 +1,10 @@
-/* T48 客户端回归：退房后重进自愈 + per-room 状态卫生 + 到期文案口径
+/* T48/T56 客户端回归：退房后重进自愈 + 切回节流自愈 + 超时手动重试窗 + per-room 状态卫生 + 到期文案口径
  * 覆盖用户裁决：
  *   1. 已退出房间再次进入 → 房间页自动 room.join 恢复记账权限（单次、不循环）；
  *   2. 「只看自己」不跨房间/不跨重进保留；
- *   3. 到期文案与「24 小时到期 + 1 小时宽限后强制解散」一致。
+ *   3. 到期文案与「24 小时到期 + 1 小时宽限后强制解散」一致；
+ *   4. T56「切回时也自愈，但不过度尝试，超时给手动重试」：onShow 也尝试（最多 2 次、间隔 ≥10s）、
+ *      3s 未成功弹手动重试窗、稍后不再自动尝试、成功后零副作用。
  * 不渲染、不联网：wx.cloud 存根 + 模块桩，断言调用序列与次数。
  */
 'use strict';
@@ -53,6 +55,16 @@ function deferred() {
   return { promise, release };
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** 统一的「本人已离场 + 房间进行中」快照（自愈触发条件） */
+function leftState() {
+  return {
+    room: { _id: 'r1', code: '123456', status: 'playing' },
+    me: { openid: 'B', state: 'left' }
+  };
+}
+
 function member(openid, state, netScore) {
   return { openid, nickName: `玩家${openid}`, state, netScore, isOwner: openid === 'A' };
 }
@@ -93,12 +105,15 @@ function snapshot(roomId, code, meOpenid, meState, extra) {
 
 function pageInstance() {
   const page = load('pages/room/room.js');
-  return Object.assign({}, page, {
+  const inst = Object.assign({}, page, {
     data: Object.assign({}, page.data, { roomId: 'r1' }),
     setData(patch) {
       Object.assign(this.data, patch);
     }
   });
+  // 与真实 onLoad 一致：先复位页面级瞬时态（_rejoinCount / _rejoinAt / _rejoinGaveUp 等）
+  inst.resetTransientState();
+  return inst;
 }
 
 beforeEach(() => {
@@ -327,17 +342,227 @@ test('自愈 join 被拒：ERR_ROOM_NOT_FOUND 提示房间已解散并返回首�
   }
 });
 
-test('onShow 刷新不触发自愈，只有 onLoad / reload 接线', () => {
+test('自愈接线：onLoad / reload / onShow 均接 maybeRejoin；超时手动重试窗已在 wxml 接线', () => {
   const src = fs.readFileSync(path.join(MP, 'pages/room/room.js'), 'utf8');
   const onShowBody = /onShow\(\)\s*\{([^}]*)\}/.exec(src);
   assert.ok(onShowBody, 'room.js 缺少 onShow');
-  assert.ok(!/maybeRejoin/.test(onShowBody[1]), 'onShow 不得重新尝试自愈');
+  assert.match(onShowBody[1], /maybeRejoin/, 'onShow 必须尝试自愈（经节流的 maybeRejoin）');
+  assert.ok(!/room\.join/.test(onShowBody[1]), 'onShow 不得直接调 room.join（节流在 maybeRejoin 内）');
   const onLoadBody = /onLoad\(query\)\s*\{([\s\S]*?)\n  \},/.exec(src);
   assert.ok(onLoadBody, 'room.js 缺少 onLoad');
   assert.match(onLoadBody[1], /maybeRejoin/);
   const reloadBody = /reload\(\)\s*\{([\s\S]*?)\n  \},/.exec(src);
   assert.ok(reloadBody, 'room.js 缺少 reload');
   assert.match(reloadBody[1], /maybeRejoin/);
+
+  // 手动重试窗：dialog 接线 + 处理函数存在（ui-smoke 亦会校验 handler）
+  const roomWxml = fs.readFileSync(path.join(MP, 'pages/room/room.wxml'), 'utf8');
+  assert.match(roomWxml, /visible="\{\{rejoinVisible\}\}"/);
+  assert.match(roomWxml, /bind:confirm="rejoinRetry"/);
+  assert.match(roomWxml, /bind:cancel="rejoinLater"/);
+  assert.match(roomWxml, /你已离开该房间，是否重新加入？/);
+  assert.match(roomWxml, /confirmText="重新加入"/);
+  assert.match(roomWxml, /cancelText="稍后"/);
+  const room = load('pages/room/room.js');
+  for (const m of ['maybeRejoin', 'tryRejoin', 'showRejoinRetry', 'rejoinRetry', 'rejoinLater', 'clearRejoinTimer']) {
+    assert.strictEqual(typeof room[m], 'function', `room.${m} 缺失`);
+  }
+  assert.strictEqual(room.data.rejoinVisible, false, '手动重试窗默认关闭');
+});
+
+// ── 4b. T56 切回自愈：onShow 也尝试，但受「最多 2 次 + 间隔 ≥10s」节流
+test('切回自愈节流：onShow 触发一次 join；10s 内再次 onShow 不触发；超间隔才再试；累计上限 2 次', async () => {
+  const inst = pageInstance();
+  inst._rejoinTimeoutMs = 50;
+  const joins = [];
+  const origGet = store.get;
+  const origRefresh = store.refresh;
+  const origCall = api.call;
+  store.get = () => leftState();
+  store.refresh = async () => {};
+  api.call = async (action, payload) => {
+    if (action === 'room.join') joins.push(payload.code);
+    return { isMember: true };
+  };
+  try {
+    await inst.maybeRejoin(); // onLoad 首发 = 第 1 次
+    assert.deepStrictEqual(joins, ['123456']);
+    await inst.onShow(); // 首次 onShow：距首发 <10s → 节流
+    assert.deepStrictEqual(joins, ['123456'], '10 秒内的切回不得重复尝试');
+    inst._rejoinAt -= 11000; // 模拟已过 10 秒
+    await inst.onShow(); // 第 2 次（达到上限）
+    assert.deepStrictEqual(joins, ['123456', '123456']);
+    assert.strictEqual(inst._rejoinCount, 2);
+    inst._rejoinAt -= 11000; // 再等 10 秒
+    await inst.onShow();
+    assert.deepStrictEqual(joins, ['123456', '123456'], '自动尝试上限 2 次后不得再试');
+    assert.strictEqual(inst._rejoinTried, true);
+  } finally {
+    store.get = origGet;
+    store.refresh = origRefresh;
+    api.call = origCall;
+  }
+});
+
+test('切回自愈成功即静默收尾：me 变 active 后 onShow 不再尝试、全程无 toast', async () => {
+  const inst = pageInstance();
+  inst._rejoinTimeoutMs = 50;
+  const joins = [];
+  const toasts = [];
+  let state = leftState();
+  const origGet = store.get;
+  const origRefresh = store.refresh;
+  const origCall = api.call;
+  const origShow = toast.show;
+  const origError = toast.error;
+  store.get = () => state;
+  store.refresh = async () => {};
+  api.call = async (action, payload) => {
+    joins.push(payload.code);
+    // 模拟服务端 join 成功后的快照
+    state = {
+      room: { _id: 'r1', code: '123456', status: 'playing' },
+      me: { openid: 'B', state: 'active' }
+    };
+    return { isMember: true };
+  };
+  toast.show = (t) => toasts.push(t);
+  toast.error = (e) => toasts.push(e);
+  try {
+    await inst.maybeRejoin();
+    assert.deepStrictEqual(joins, ['123456']);
+    assert.deepStrictEqual(toasts, [], '自动自愈成功必须无感（不弹 toast）');
+    inst._rejoinAt -= 11000;
+    await inst.onShow();
+    assert.deepStrictEqual(joins, ['123456'], '已 active 后切回不得再 join');
+  } finally {
+    store.get = origGet;
+    store.refresh = origRefresh;
+    api.call = origCall;
+    toast.show = origShow;
+    toast.error = origError;
+  }
+});
+
+// ── 4c. T56 超时 → 手动重试窗
+test('超时（3s 未返回）→ 弹手动重试窗；「稍后」后不再自动尝试，迟到结果静默', async () => {
+  const inst = pageInstance();
+  inst._rejoinTimeoutMs = 5;
+  const joins = [];
+  const toasts = [];
+  const gate = deferred();
+  let refreshed = 0;
+  const origGet = store.get;
+  const origRefresh = store.refresh;
+  const origCall = api.call;
+  const origShow = toast.show;
+  const origError = toast.error;
+  store.get = () => leftState();
+  store.refresh = async () => {
+    refreshed += 1;
+  };
+  api.call = () => {
+    joins.push('join');
+    return gate.promise; // 悬挂：模拟网络慢/请求不返回
+  };
+  toast.show = (t) => toasts.push(t);
+  toast.error = (e) => toasts.push(e);
+  try {
+    const pending = inst.maybeRejoin();
+    await sleep(30);
+    assert.strictEqual(inst.data.rejoinVisible, true, '3 秒超时后必须弹出手动重试窗');
+    assert.strictEqual(inst._rejoinPending, false, '悬挂时必须释放锁，允许用户手动重试');
+    inst.rejoinLater();
+    assert.strictEqual(inst._rejoinGaveUp, true);
+    assert.strictEqual(inst.data.rejoinVisible, false);
+
+    inst._rejoinAt -= 11000;
+    await inst.onShow();
+    assert.strictEqual(joins.length, 1, '「稍后」后切回不得再自动尝试');
+
+    gate.release({}); // 迟到成功
+    await pending;
+    assert.strictEqual(inst.data.rejoinVisible, false, '作废轮次的迟到结果不得再弹窗');
+    assert.strictEqual(refreshed, 0, '作废轮次的迟到结果不得再 refresh');
+    assert.deepStrictEqual(toasts, [], '作废轮次的迟到结果不得 toast');
+  } finally {
+    store.get = origGet;
+    store.refresh = origRefresh;
+    api.call = origCall;
+    toast.show = origShow;
+    toast.error = origError;
+  }
+});
+
+test('超时后「重新加入」：再次调用 room.join 并刷新（不受自动次数限制，仍防重复）', async () => {
+  const inst = pageInstance();
+  inst._rejoinTimeoutMs = 5;
+  const joins = [];
+  const gate = deferred();
+  let refreshed = 0;
+  const origGet = store.get;
+  const origRefresh = store.refresh;
+  const origCall = api.call;
+  store.get = () => leftState();
+  store.refresh = async () => {
+    refreshed += 1;
+  };
+  api.call = (action, payload) => {
+    joins.push(payload.code);
+    if (joins.length === 1) return gate.promise; // 首轮悬挂
+    return Promise.resolve({ isMember: true });
+  };
+  try {
+    const pending = inst.maybeRejoin();
+    await sleep(30);
+    assert.strictEqual(inst.data.rejoinVisible, true);
+
+    await inst.rejoinRetry();
+    assert.deepStrictEqual(joins, ['123456', '123456'], '手动重试必须再发起一次 join');
+    assert.strictEqual(refreshed, 1, '手动重试成功后必须 refresh');
+    assert.strictEqual(inst._rejoinCount, 1, '手动重试不得计入自动次数');
+    assert.strictEqual(inst.data.rejoinVisible, false);
+
+    gate.release({}); // 首轮迟到返回
+    await pending;
+    assert.strictEqual(refreshed, 1, '首轮作废后不得二次刷新');
+  } finally {
+    store.get = origGet;
+    store.refresh = origRefresh;
+    api.call = origCall;
+  }
+});
+
+test('onShow 在非 left 态零副作用：active / settling / dissolving / 无快照均不 join', async () => {
+  const inst = pageInstance();
+  inst._rejoinTimeoutMs = 50;
+  const calls = [];
+  const origGet = store.get;
+  const origRefresh = store.refresh;
+  const origCall = api.call;
+  store.refresh = async () => {};
+  api.call = async (action) => {
+    calls.push(action);
+    return {};
+  };
+  try {
+    for (const state of [
+      { room: { _id: 'r1', code: '123456', status: 'playing' }, me: { openid: 'B', state: 'active' } },
+      { room: { _id: 'r1', code: '123456', status: 'settling' }, me: { openid: 'B', state: 'left' } },
+      { room: { _id: 'r1', code: '123456', status: 'dissolving' }, me: { openid: 'B', state: 'left' } },
+      { room: null, me: null }
+    ]) {
+      store.get = () => state;
+      await inst.onShow();
+    }
+    assert.deepStrictEqual(calls, []);
+    assert.strictEqual(inst._rejoinCount, 0, '未尝试时不得计入自动次数');
+    assert.strictEqual(inst.data.rejoinVisible, false, '非 left 态不得弹重试窗');
+  } finally {
+    store.get = origGet;
+    store.refresh = origRefresh;
+    api.call = origCall;
+  }
 });
 
 // ── 5. 到期文案：与新规则（24 小时到期 + 1 小时宽限后强制解散）一致
